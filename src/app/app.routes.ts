@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { Auth } from './auth/auth';
-import { authGuard } from './auth.guard';
+import { adminGuard, authGuard } from './auth.guard';
 export const routes: Routes = [
   {
     path: '',
@@ -43,6 +43,13 @@ export const routes: Routes = [
   },
   { path: 'sign-in', component: Auth, data: { register: false } },
   { path: 'sign-up', component: Auth, data: { register: true } },
+{
+  path: 'admin',
+  canActivate: [adminGuard],
+  loadComponent: () =>
+    import('./admin/admin-products/admin-products').then((m) => m.AdminProducts),
+},
+
 
   { path: '**', redirectTo: '' },
 ];

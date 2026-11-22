@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { StoreService } from '../../store.service';
+import { ProductService } from '../../product.service';
 
 @Component({
   imports: [DecimalPipe, RouterLink],
@@ -13,13 +14,14 @@ import { StoreService } from '../../store.service';
 })
 export class ProductDetail {
   private readonly route = inject(ActivatedRoute);
+  readonly productService = inject(ProductService);
   readonly store = inject(StoreService);
   readonly productId = toSignal(
     this.route.paramMap.pipe(map((params) => Number(params.get('id')))),
     { initialValue: Number(this.route.snapshot.paramMap.get('id')) },
   );
   readonly product = computed(() =>
-    this.store.products.find((item) => item.id === this.productId()),
+    this.productService.products().find((item) => item.id === this.productId()),
   );
   readonly selectedSize = signal('');
   readonly selectedColor = signal('');

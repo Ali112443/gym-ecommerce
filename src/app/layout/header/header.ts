@@ -4,6 +4,8 @@ import { MatIcon } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ThemeService } from '../../theme.service/theme.service';
 import { StoreService } from '../../store.service';
+import { AuthService } from '../../auth.service';
+
 @Component({
   imports: [MatToolbarModule, MatIcon, RouterLink, RouterLinkActive],
   selector: 'app-header',
@@ -11,6 +13,7 @@ import { StoreService } from '../../store.service';
   styleUrl: './header.css',
 })
 export class Header {
+  readonly auth = inject(AuthService);
   readonly themeService = inject(ThemeService);
   readonly store = inject(StoreService);
   readonly menuOpen = signal(false);

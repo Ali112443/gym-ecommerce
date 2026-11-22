@@ -6,12 +6,12 @@
       <h1>MY <span>ACCOUNT</span></h1>
       <p>Keep your orders and saved gear close at hand.</p>
     </div>
-    @if (store.isLoggedIn()) {
-      <button class="sign-out" type="button" (click)="store.logout()">SIGN OUT</button>
+    @if (auth.isLoggedIn()) {
+      <button class="sign-out" type="button" (click)="auth.signOut()">SIGN OUT</button>
     }
   </div>
 
-  @if (!store.isLoggedIn()) {
+  @if (!auth.isLoggedIn()) {
     <section class="account-welcome">
       <span class="welcome-mark">S</span>
       <div>
@@ -22,12 +22,13 @@
       <a routerLink="/sign-in" class="profile-button">SIGN IN <span>↙</span></a>
     </section>
   } @else {
+    @let name = auth.user()?.user_metadata['name'];
     <section class="account-welcome">
       <span class="welcome-mark">✓</span>
       <div>
         <span class="eyebrow">MEMBER ACCOUNT</span>
-        <h2>Good to have you back.</h2>
-        <p>Your account is ready. Pick up where you left off.</p>
+        <h2>Good to have you back{{ name ? ', ' + name : '' }}.</h2>
+        <p>Signed in as {{ auth.user()?.email }}. Pick up where you left off.</p>
       </div>
       <a routerLink="/products" class="profile-button">SHOP THE COLLECTION <span>↙</span></a>
     </section>

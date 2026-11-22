@@ -1,15 +1,16 @@
 <div class="auth-container">
-    <div class="auth-visual">
-        <div class="auth-image"></div>
-        <div class="auth-copy">
-            <div class="eyebrow">This is where the heroes emerge.</div>
-            <h2>SHOW UP. <br>KEEP <span>GOING.</span></h2>
-                  <p>Gear for the work you came to do.</p>
-
-        </div>
+  <div class="auth-visual">
+    <div class="auth-image"></div>
+    <div class="auth-copy">
+      <div class="eyebrow">This is where the heroes emerge.</div>
+      <h2>SHOW UP. <br />KEEP <span>GOING.</span></h2>
+      <p>Gear for the work you came to do.</p>
     </div>
-     <div class="auth-form-wrap">
+  </div>
+
+  <div class="auth-form-wrap">
     <a routerLink="/products" class="text-link">← BACK TO SHOPPING</a>
+
     <div class="auth-form">
       <div class="eyebrow">
         {{ register() ? 'JOIN THE HOUSE' : 'WELCOME BACK' }}
@@ -22,36 +23,51 @@
             : 'Sign in to keep your training journey moving.'
         }}
       </p>
+
       <form [formGroup]="form" (ngSubmit)="submit()">
         @if (register()) {
-          <label>Full name<input formControlName="name" placeholder="Your name" /></label>
+          <label>
+            Full name
+            <input formControlName="name" placeholder="Your name" autocomplete="name" />
+          </label>
         }
-        <label
-          >Email address<input
+
+        <label>
+          Email address
+          <input
             formControlName="email"
             type="email"
-            placeholder="you@example.com" /></label
-        ><label
-          >Password<input
+            placeholder="you@example.com"
+            autocomplete="email"
+          />
+        </label>
+
+        <label>
+          Password
+          <input
             formControlName="password"
             type="password"
             placeholder="At least 6 characters"
-        /></label>
+            [attr.autocomplete]="register() ? 'new-password' : 'current-password'"
+          />
+        </label>
+
         @if (error()) {
           <p class="form-error">{{ error() }}</p>
         }
-        <button class="button button-green full-button">
-          {{ register() ? 'CREATE ACCOUNT' : 'SIGN IN' }} <span>↙</span>
+
+        <button class="button button-green full-button" type="submit" [disabled]="loading()">
+          {{ loading() ? 'PLEASE WAIT...' : register() ? 'CREATE ACCOUNT' : 'SIGN IN' }}
+          <span>↙</span>
         </button>
       </form>
+
       <div class="auth-switch">
         {{ register() ? 'Already have an account?' : 'New around here?' }}
         <button type="button" (click)="toggle()">
           {{ register() ? 'Sign in' : 'Create an account' }}
         </button>
       </div>
-      <div class="auth-demo">DEMO MODE · ENTER ANY VALID EMAIL AND PASSWORD</div>
     </div>
   </div>
 </div>
-

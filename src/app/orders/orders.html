@@ -7,7 +7,7 @@
         MY ORDERS <span>({{ store.orders().length }})</span>
       </h1>
     </div>
-    <button class="account-link logout-link" (click)="store.logout()">SIGN OUT</button>
+    <button class="account-link logout-link" type="button" (click)="auth.signOut()">SIGN OUT</button>
   </div>
   @if (store.orders().length) {
     <div class="orders-list">

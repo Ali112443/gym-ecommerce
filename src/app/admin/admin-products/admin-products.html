@@ -1,0 +1,90 @@
+<section class="container admin">
+  <header class="admin-head">
+    <span class="eyebrow">ADMIN</span>
+    <h1>PRODUCTS <span>DASHBOARD</span></h1>
+  </header>
+
+  <form class="admin-form" [formGroup]="form" (ngSubmit)="submit()">
+    <h2 class="field-wide">{{ editingId() ? 'Edit product' : 'Add a new product' }}</h2>
+
+    <label>
+      Name
+      <input formControlName="name" placeholder="Iron Classic Tee" />
+    </label>
+
+    <label>
+      Category
+      <select formControlName="category">
+        <option>T-Shirts</option>
+        <option>Shorts</option>
+        <option>Accessories</option>
+      </select>
+    </label>
+
+    <label>
+      Price (EGP)
+      <input type="number" formControlName="price" />
+    </label>
+
+    <label>
+      Image
+      @if (editingId()) {
+        <small>leave empty to keep the current image</small>
+      }
+      <input #fileInput type="file" accept="image/*" (change)="onFile($event)" />
+    </label>
+
+    <label>
+      Colors <small>comma separated</small>
+      <input formControlName="colors" />
+    </label>
+
+    <label>
+      Sizes <small>comma separated</small>
+      <input formControlName="sizes" />
+    </label>
+
+    <label class="field-wide">
+      Description
+      <textarea formControlName="description" rows="3"></textarea>
+    </label>
+
+    <div class="field-wide admin-actions">
+      @if (message()) {
+        <p class="admin-message">{{ message() }}</p>
+      }
+      <div class="admin-buttons">
+        @if (editingId()) {
+          <button class="btn btn-outline" type="button" (click)="cancelEdit()">Cancel</button>
+        }
+        <button class="btn btn-primary" type="submit" [disabled]="saving()">
+          {{ saving() ? 'Saving...' : editingId() ? 'Save changes' : 'Add product' }}
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <div class="admin-list-head">
+    <h2>All products</h2>
+    <span>{{ productService.products().length }}</span>
+  </div>
+
+  <div class="admin-list">
+    @for (product of productService.products(); track product.id) {
+      <div class="admin-row" [class.is-editing]="editingId() === product.id">
+        <img [src]="product.image" [alt]="product.name" />
+        <div class="admin-row-info">
+          <span class="admin-row-name">{{ product.name }}</span>
+          <small>{{ product.category }}</small>
+        </div>
+        <strong>EGP {{ product.price | number }}</strong>
+        <div class="admin-row-actions">
+          <button class="btn-edit" type="button" (click)="startEdit(product)">Edit</button>
+          <button class="btn-delete" type="button" (click)="remove(product.id)">Delete</button>
+        </div>
+      </div>
+    } @empty {
+      <p class="admin-empty">No products yet. Add your first one above.</p>
+    }
+  </div>
+</section>

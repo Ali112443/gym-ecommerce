@@ -1,7 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StoreService } from '../../store.service';
-
+import { AuthService } from '../../auth.service';
 @Component({
   imports: [RouterLink],
   selector: 'app-my-profile',
@@ -10,4 +10,5 @@ import { StoreService } from '../../store.service';
 })
 export default class MyProfile {
   readonly store = inject(StoreService);
+  readonly auth = inject(AuthService);
 }

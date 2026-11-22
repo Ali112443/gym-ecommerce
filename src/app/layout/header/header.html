@@ -66,11 +66,17 @@
         <mat-icon>person_outline</mat-icon><span>My account</span
         ><mat-icon class="link-arrow">arrow_outward</mat-icon>
       </a>
+      @if (auth.isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="active" (click)="closeMenu()">
+          <mat-icon>dashboard</mat-icon><span>Admin dashboard</span
+          ><mat-icon class="link-arrow">arrow_outward</mat-icon>
+        </a>
+      }
     </nav>
 
     <div class="menu-footer">
-      @if (store.isLoggedIn()) {
-        <button type="button" class="menu-auth" (click)="store.logout(); closeMenu()">
+      @if (auth.isLoggedIn()) {
+        <button type="button" class="menu-auth" (click)="auth.signOut(); closeMenu()">
           <mat-icon>logout</mat-icon><span>Sign out</span>
         </button>
       } @else {
