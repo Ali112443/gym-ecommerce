@@ -15,10 +15,10 @@
           <div class="product-image">
             <a [routerLink]="['/product', product.id]"
               ><img [src]="product.image" [alt]="product.name" /></a
-            ><button class="heart-button is-favorite" (click)="store.toggleWishlist(product.id)">
+            ><button class="heart-button is-favorite" [attr.aria-label]="'Remove ' + product.name + ' from wishlist'" (click)="store.toggleWishlist(product.id)">
               ♥</button
-            ><button class="quick-add" (click)="store.addToCart(product)">
-              ADD TO BAG <span>＋</span>
+            ><button class="quick-add" [disabled]="product.stock < 1" (click)="store.addToCart(product)">
+              {{ product.stock > 0 ? 'ADD TO BAG' : 'SOLD OUT' }} <span>＋</span>
             </button>
           </div>
           <div class="product-meta">
@@ -26,7 +26,7 @@
           </div>
           <div class="product-name-price">
             <a [routerLink]="['/product', product.id]">{{ product.name }}</a><strong
-              >EGP {{ product.price | number }}</strong
+              >{{ storeConfig.currencyCode() }} {{ product.price | number }}</strong
             >
           </div>
         </article>

@@ -1,0 +1,223 @@
+<section class="settings-page">
+  <header class="settings-header">
+    <span class="eyebrow">STORE CONFIGURATION</span>
+    <h1>STORE SETTINGS</h1>
+    <p>Configure your store's identity, branding, currency, payment options, and delivery areas. Changes apply to the storefront as soon as you save.</p>
+  </header>
+
+  @if (settings.error()) { <p class="message message-error" role="alert">{{ settings.error() }}</p> }
+  @if (message()) { <p class="message message-status" role="status">{{ message() }}</p> }
+
+  <form [formGroup]="form" (ngSubmit)="saveSettings()">
+    <section>
+      <div class="section-head">
+        <h2>Store identity &amp; branding</h2>
+        <p class="section-desc">Controls how your brand appears to customers across the storefront.</p>
+      </div>
+
+      <div class="grid">
+        <label>
+          Store name
+          <input formControlName="store_name" maxlength="120" placeholder="e.g. Apex Athletic" />
+          <small class="field-help">Displayed in the header, browser title, and customer WhatsApp order summaries.</small>
+        </label>
+        <label>
+          Logo URL (optional)
+          <input formControlName="logo_url" maxlength="2048" placeholder="https://example.com/logo.png" />
+          <small class="field-help">Optional HTTPS image link shown in the header. If empty, the store initial is shown.</small>
+        </label>
+      </div>
+
+      <div class="subsection-label">Theme colors <small class="field-help">Optional 6-digit hex colors (e.g. #2A7F8E). Leave blank to use the default theme.</small></div>
+      <div class="grid colors">
+        <label>Primary color <input formControlName="primary_color" placeholder="#2A7F8E" /></label>
+        <label>Accent color <input formControlName="accent_color" placeholder="#4DB6AC" /></label>
+        <label>Background color <input formControlName="background_color" placeholder="#0E1113" /></label>
+        <label>Text color <input formControlName="text_color" placeholder="#F4F6F8" /></label>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Contact &amp; currency</h2>
+        <p class="section-desc">Customer-facing contact details and pricing currency.</p>
+      </div>
+
+      <div class="grid">
+        <label>
+          Store contact email
+          <input type="email" formControlName="contact_email" placeholder="support@yourstore.com" />
+          <small class="field-help">Public support email shown in the storefront header/footer. Separate from your admin login email; no automated emails are sent here.</small>
+        </label>
+        <label>
+          Contact phone
+          <input formControlName="contact_phone" maxlength="32" placeholder="+20 100 000 0000" />
+          <small class="field-help">Optional customer support phone number.</small>
+        </label>
+        <label>
+          WhatsApp number
+          <input formControlName="whatsapp_number" maxlength="32" placeholder="+201000000000" />
+          <small class="field-help">Used after checkout to generate a pre-filled WhatsApp order message link for the customer.</small>
+        </label>
+        <label>
+          Currency code
+          <input formControlName="currency_code" maxlength="3" placeholder="EGP" />
+          <small class="field-help">Three-letter ISO code (e.g. EGP, USD, EUR) shown next to prices and recorded on new orders.</small>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Payment methods</h2>
+        <p class="section-desc">Choose which payment options customers can select at checkout. Only enabled methods are accepted by the server.</p>
+      </div>
+
+      <fieldset>
+        <legend>Available at checkout</legend>
+        @for (method of paymentOptions; track method.value) {
+          <label class="check">
+            <input type="checkbox" [checked]="isPaymentEnabled(method.value)"
+              (change)="togglePayment(method.value, $any($event.target).checked)" />
+            {{ method.label }}
+          </label>
+        }
+      </fieldset>
+
+      <div class="grid">
+        <label>
+          InstaPay account details
+          <input formControlName="instapay_details" maxlength="200" placeholder="Account handle or number" />
+          <small class="field-help">Shown at checkout when InstaPay is enabled and selected.</small>
+        </label>
+        <label>
+          Vodafone Cash details
+          <input formControlName="vodafone_cash_details" maxlength="200" placeholder="Wallet number" />
+          <small class="field-help">Shown at checkout when Vodafone Cash is enabled and selected.</small>
+        </label>
+      </div>
+      <p class="section-note">Transfers are never verified automatically; an admin confirms payment manually on the Orders page before shipping.</p>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <h2>Default shipping rules</h2>
+        <p class="section-desc">Store-wide shipping defaults used alongside your delivery areas below.</p>
+      </div>
+
+      <div class="grid">
+        <label>
+          Default shipping fee
+          <input type="number" min="0" step="0.01" formControlName="shipping_fee" />
+          <small class="field-help">Used when an active delivery area does not specify its own fee.</small>
+        </label>
+        <label>
+          Free shipping threshold
+          <input type="number" min="0" step="0.01" formControlName="free_shipping_threshold" />
+          <small class="field-help">Orders with a subtotal at or above this amount receive free shipping.</small>
+        </label>
+      </div>
+    </section>
+
+    <div class="form-footer">
+      <button type="submit" [disabled]="saving()">{{ saving() ? 'SAVING…' : 'SAVE STORE SETTINGS' }}</button>
+    </div>
+  </form>
+
+  <section class="panel">
+    <div class="section-head">
+      <h2>Delivery areas &amp; fees</h2>
+      <p class="section-desc">Customers can only select active delivery areas configured here. Checkout cannot be completed without at least one active area.</p>
+    </div>
+
+    <form [formGroup]="areaForm" (ngSubmit)="saveArea()" class="grid area-form">
+      <label>
+        Area code
+        <input formControlName="code" placeholder="cairo" />
+        <small class="field-help">Lowercase ID (letters, numbers, - or _) stored on orders.</small>
+      </label>
+      <label>
+        Display name
+        <input formControlName="name" placeholder="Cairo" />
+        <small class="field-help">Human-readable name shown in the checkout dropdown.</small>
+      </label>
+      <label>
+        Delivery fee
+        <input type="number" min="0" step="0.01" formControlName="delivery_fee" />
+        <small class="field-help">Shipping fee charged for this area (unless free shipping applies).</small>
+      </label>
+      <div class="inline-submit">
+        <button type="submit" [disabled]="areaSaving()">{{ areaSaving() ? 'SAVING…' : 'SAVE DELIVERY AREA' }}</button>
+      </div>
+    </form>
+
+    <div class="item-list">
+      @for (area of settings.areas(); track area.code) {
+        <div class="row">
+          <div class="row-info">
+            <strong>{{ area.name }}</strong>
+            <small>Code: {{ area.code }} · Fee: {{ area.delivery_fee ?? 'Default' }} · {{ area.active ? 'Active' : 'Inactive' }}</small>
+          </div>
+          <div class="row-actions">
+            <button type="button" (click)="editArea(area.code)">Edit</button>
+            <button type="button" class="btn-danger" (click)="removeArea(area.code)">Delete</button>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">No delivery areas configured yet. Add at least one area so customers can check out.</p>
+      }
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="section-head">
+      <h2>Discount coupons</h2>
+      <p class="section-desc">Optional percentage discounts validated securely on the server at checkout.</p>
+    </div>
+
+    <form [formGroup]="couponForm" (ngSubmit)="saveCoupon()" class="grid">
+      <label>
+        Coupon code
+        <input formControlName="code" maxlength="64" placeholder="SAVE10" />
+        <small class="field-help">Automatically saved in uppercase (e.g. SAVE10).</small>
+      </label>
+      <label>
+        Discount percent (1–100)
+        <input type="number" min="1" max="100" formControlName="percent" />
+        <small class="field-help">Percentage deducted from the order subtotal.</small>
+      </label>
+      <label>
+        Starts at (optional)
+        <input type="datetime-local" formControlName="starts_at" />
+      </label>
+      <label>
+        Expires at (optional)
+        <input type="datetime-local" formControlName="expires_at" />
+      </label>
+      <label class="check">
+        <input type="checkbox" formControlName="active" />
+        Active (customers can apply this code)
+      </label>
+      <div class="inline-submit">
+        <button type="submit" [disabled]="couponSaving()">{{ couponSaving() ? 'SAVING…' : 'SAVE COUPON' }}</button>
+      </div>
+    </form>
+
+    <div class="item-list">
+      @for (coupon of settings.coupons(); track coupon.code) {
+        <div class="row">
+          <div class="row-info">
+            <strong>{{ coupon.code }} — {{ coupon.percent }}% off</strong>
+            <small>{{ coupon.active ? 'Active' : 'Inactive' }}</small>
+          </div>
+          <div class="row-actions">
+            <button type="button" (click)="editCoupon(coupon.code)">Edit</button>
+            <button type="button" class="btn-danger" (click)="removeCoupon(coupon.code)">Delete</button>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">No coupons configured.</p>
+      }
+    </div>
+  </section>
+</section>

@@ -6,7 +6,11 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
+    "test": "ng test",
+    "test:unit": "vitest run",
+    "test:rules": "node --test tests/*.test.mjs",
+    "test:all": "npm run test:rules && npm run test:unit"
   },
   "private": true,
   "packageManager": "npm@12.0.1",
@@ -28,6 +32,7 @@
     "@angular/cli": "^22.2.5",
     "@angular/compiler-cli": "^22.2.0",
     "prettier": "^3.8.1",
-    "typescript": "~6.0.2"
+    "typescript": "~6.0.2",
+    "vitest": "^4.1.12"
   }
 }

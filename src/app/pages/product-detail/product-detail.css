@@ -199,6 +199,66 @@
   letter-spacing: 0.12em;
   text-decoration: none;
 }
+.reviews-section {
+  margin-top: 3.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 1.25rem;
+}
+.reviews-header h2 {
+  margin: 0.25rem 0 0;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2rem;
+  font-weight: 400;
+}
+.review-form {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 600px;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.review-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.review-form select,
+.review-form textarea {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+}
+.reviews-list {
+  display: grid;
+  gap: 0.9rem;
+}
+.review-card {
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.review-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.8rem;
+}
+.review-card p,
+.reviews-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
 .not-found a:hover {
   background: var(--petrol-100);
 }

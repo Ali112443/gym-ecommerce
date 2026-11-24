@@ -5,8 +5,8 @@
       <a routerLink="/" class="brand">
         <span class="brand-mark">I</span>
         <span class="brand-text">
-          SPIDER<span class="accent">HOUSE</span>
-          <small>TRAINING EQUIPMENT</small>
+          {{ storeConfig.storeName() }}
+          <small>{{ storeConfig.config()?.contact_email }}</small>
         </span>
       </a>
 
@@ -23,7 +23,7 @@
 
     <div class="footer-bottom">
       <p>&copy; 2026 Store. All rights reserved.</p>
-      <p class="tagline">Built for the ones who show up.</p>
+      <p class="tagline">{{ storeConfig.config()?.whatsapp_number || storeConfig.config()?.contact_phone }}</p>
     </div>
 
   </div>

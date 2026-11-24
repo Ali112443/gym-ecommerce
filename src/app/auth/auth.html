@@ -12,62 +12,124 @@
     <a routerLink="/products" class="text-link">← BACK TO SHOPPING</a>
 
     <div class="auth-form">
+      @if (confirmationEmail()) {
+        <div class="eyebrow">ONE MORE STEP</div>
+        <h1>CHECK YOUR EMAIL.</h1>
+        <p>We sent a confirmation link to <strong>{{ confirmationEmail() }}</strong>. Confirm your email, then sign in to continue.</p>
+        <button class="button button-green full-button" type="button" (click)="backToSignIn()">BACK TO SIGN IN</button>
+      } @else {
       <div class="eyebrow">
-        {{ register() ? 'JOIN THE HOUSE' : 'WELCOME BACK' }}
+        {{
+          mode() === 'sign-up'
+            ? 'JOIN THE HOUSE'
+            : mode() === 'forgot'
+              ? 'ACCOUNT RECOVERY'
+              : mode() === 'reset'
+                ? 'NEW PASSWORD'
+                : 'WELCOME BACK'
+        }}
       </div>
-      <h1>{{ register() ? 'CREATE ACCOUNT.' : 'GOOD TO SEE YOU.' }}</h1>
+      <h1>
+        {{
+          mode() === 'sign-up'
+            ? 'CREATE ACCOUNT.'
+            : mode() === 'forgot'
+              ? 'RESET PASSWORD.'
+              : mode() === 'reset'
+                ? 'SET NEW PASSWORD.'
+                : 'GOOD TO SEE YOU.'
+        }}
+      </h1>
       <p>
         {{
-          register()
+          mode() === 'sign-up'
             ? 'Start your next chapter. Your training essentials are waiting.'
-            : 'Sign in to keep your training journey moving.'
+            : mode() === 'forgot'
+              ? 'Enter your email address and we will send you a recovery link.'
+              : mode() === 'reset'
+                ? 'Choose a new password with at least 6 characters.'
+                : 'Sign in to keep your training journey moving.'
         }}
       </p>
 
       <form [formGroup]="form" (ngSubmit)="submit()">
-        @if (register()) {
+        <fieldset [disabled]="loading()">
+        @if (mode() === 'sign-up') {
           <label>
             Full name
             <input formControlName="name" placeholder="Your name" autocomplete="name" />
           </label>
         }
 
-        <label>
-          Email address
-          <input
-            formControlName="email"
-            type="email"
-            placeholder="you@example.com"
-            autocomplete="email"
-          />
-        </label>
+        @if (mode() !== 'reset') {
+          <label>
+            Email address
+            <input
+              formControlName="email"
+              type="email"
+              placeholder="you@example.com"
+              autocomplete="email"
+            />
+          </label>
+        }
 
-        <label>
-          Password
-          <input
-            formControlName="password"
-            type="password"
-            placeholder="At least 6 characters"
-            [attr.autocomplete]="register() ? 'new-password' : 'current-password'"
-          />
-        </label>
+        @if (mode() !== 'forgot') {
+          <label>
+            {{ mode() === 'reset' ? 'New password' : 'Password' }}
+            <input
+              formControlName="password"
+              type="password"
+              placeholder="At least 6 characters"
+              [attr.autocomplete]="mode() === 'sign-up' || mode() === 'reset' ? 'new-password' : 'current-password'"
+            />
+          </label>
+        }
 
         @if (error()) {
-          <p class="form-error">{{ error() }}</p>
+          <p class="form-error" role="alert">{{ error() }}</p>
+        }
+        @if (notice()) {
+          <p class="form-notice" role="status">{{ notice() }}</p>
         }
 
         <button class="button button-green full-button" type="submit" [disabled]="loading()">
-          {{ loading() ? 'PLEASE WAIT...' : register() ? 'CREATE ACCOUNT' : 'SIGN IN' }}
+          {{
+            loading()
+              ? 'PLEASE WAIT...'
+              : mode() === 'sign-up'
+                ? 'CREATE ACCOUNT'
+                : mode() === 'forgot'
+                  ? 'SEND RESET LINK'
+                  : mode() === 'reset'
+                    ? 'UPDATE PASSWORD'
+                    : 'SIGN IN'
+          }}
           <span>↙</span>
         </button>
+        </fieldset>
       </form>
 
-      <div class="auth-switch">
-        {{ register() ? 'Already have an account?' : 'New around here?' }}
-        <button type="button" (click)="toggle()">
-          {{ register() ? 'Sign in' : 'Create an account' }}
-        </button>
-      </div>
+      @if (mode() === 'sign-in') {
+        <div class="auth-switch">
+          Forgot your password?
+          <button type="button" (click)="goForgotPassword()">Reset it</button>
+        </div>
+      }
+
+      @if (mode() === 'forgot' || mode() === 'reset') {
+        <div class="auth-switch">
+          Remembered your password?
+          <button type="button" (click)="backToSignIn()">Back to sign in</button>
+        </div>
+      } @else {
+        <div class="auth-switch">
+          {{ register() ? 'Already have an account?' : 'New around here?' }}
+          <button type="button" (click)="toggle()">
+            {{ register() ? 'Sign in' : 'Create an account' }}
+          </button>
+        </div>
+      }
+      }
     </div>
   </div>
 </div>

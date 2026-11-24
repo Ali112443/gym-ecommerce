@@ -129,6 +129,15 @@ form {
   flex-direction: column;
   gap: 1.25rem;
 }
+.auth-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 
 label {
   display: flex;

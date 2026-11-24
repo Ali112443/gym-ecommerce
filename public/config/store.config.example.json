@@ -1,0 +1,4 @@
+{
+  "supabaseUrl": "REPLACE_WITH_CLIENT_SUPABASE_URL",
+  "supabasePublishableKey": "REPLACE_WITH_CLIENT_SUPABASE_PUBLISHABLE_KEY"
+}

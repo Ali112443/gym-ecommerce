@@ -1,4 +1,11 @@
 /* ========== Colors ========== */
+@font-face {
+  font-family: 'Bebas Neue';
+  src: local('Impact'), local('Arial Narrow');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
 :root {
   --petrol-900: #0a2e38;
   --petrol-700: #0f4c5c;
@@ -72,7 +79,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.6;
   background: var(--bg);
   color: var(--text);

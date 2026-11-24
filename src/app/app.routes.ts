@@ -41,14 +41,21 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./orders/orders').then((module) => module.Orders),
   },
-  { path: 'sign-in', component: Auth, data: { register: false } },
-  { path: 'sign-up', component: Auth, data: { register: true } },
+  { path: 'sign-in', component: Auth, data: { register: false, mode: 'sign-in' } },
+  { path: 'sign-up', component: Auth, data: { register: true, mode: 'sign-up' } },
+  { path: 'forgot-password', component: Auth, data: { mode: 'forgot' } },
+  { path: 'reset-password', component: Auth, data: { mode: 'reset' } },
 {
   path: 'admin',
   canActivate: [adminGuard],
   loadComponent: () =>
     import('./admin/admin-products/admin-products').then((m) => m.AdminProducts),
 },
+  {
+    path: 'admin/settings',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./admin/admin-settings/admin-settings').then((m) => m.AdminSettings),
+  },
 
 
   { path: '**', redirectTo: '' },

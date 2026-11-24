@@ -10,20 +10,21 @@
       <h2>Order received. Let's get moving.</h2>
       <p>
         Your order number is <strong class="confirmed-order-id">{{ orderId() }}</strong
-        >. Your order is saved. Send its details on WhatsApp to confirm it.
+        >. Server-calculated total: <strong>{{ confirmedCurrency() }} {{ confirmedTotal() | number }}</strong>.
+        Payment status: <strong>{{ orderPaymentStatus() }}</strong>. Transfers are confirmed manually by the store.
       </p>
-      <a
+      @if (whatsappLink()) { <a
         [href]="whatsappLink()"
         target="_blank"
         rel="noopener noreferrer"
         class="button button-green whatsapp-button"
-        >SEND ON WHATSAPP <span>↗</span></a
-      >
+        >CONTACT STORE ON WHATSAPP <span>↗</span></a> }
       <a routerLink="/orders" class="orders-button">VIEW MY ORDERS ↙</a>
     </div>
   } @else {
     <div class="checkout-layout">
       <form [formGroup]="form" (ngSubmit)="submit()">
+        <fieldset [disabled]="saving()">
         <section class="form-section">
           <div class="form-heading">
             <span>01</span>
@@ -36,13 +37,14 @@
             >Email address<input
               formControlName="email"
               type="email"
+              maxlength="254"
               placeholder="you@example.com"
             />
             @if (form.controls.email.touched && form.controls.email.invalid) {
               <small>Enter a valid email address.</small>
             }</label
           ><label
-            >Phone number<input formControlName="phone" placeholder="01X XXXX XXXX" />
+            >Phone number<input formControlName="phone" maxlength="24" placeholder="Phone number" />
             @if (form.controls.phone.touched && form.controls.phone.invalid) {
               <small>Enter a valid phone number.</small>
             }
@@ -58,12 +60,12 @@
           </div>
           <div class="form-two">
             <label
-              >First name<input formControlName="firstName" placeholder="First name" />
+              >First name<input formControlName="firstName" maxlength="80" placeholder="First name" />
               @if (form.controls.firstName.touched && form.controls.firstName.invalid) {
                 <small>This field is required.</small>
               }</label
             ><label
-              >Last name<input formControlName="lastName" placeholder="Last name" />
+              >Last name<input formControlName="lastName" maxlength="80" placeholder="Last name" />
               @if (form.controls.lastName.touched && form.controls.lastName.invalid) {
                 <small>This field is required.</small>
               }
@@ -72,7 +74,7 @@
           <label
             >Street address<input
               formControlName="address"
-              placeholder="House number and street name"
+              maxlength="240" placeholder="House number and street name"
             />
             @if (form.controls.address.touched && form.controls.address.invalid) {
               <small>Please enter your street address.</small>
@@ -80,26 +82,34 @@
           </label>
           <div class="form-two">
             <label
-              >City<input formControlName="city" placeholder="Cairo" />
+              >City<input formControlName="city" maxlength="100" placeholder="City" />
               @if (form.controls.city.touched && form.controls.city.invalid) {
                 <small>This field is required.</small>
               }</label
             ><label
-              >Governorate<select formControlName="governorate">
-                <option value="">Select governorate</option>
-                <option>Cairo</option>
-                <option>Giza</option>
-                <option>Alexandria</option>
-                <option>Other</option>
+              >Delivery area
+              <select formControlName="governorate" [attr.disabled]="areasLoading() ? true : null">
+                @if (areasLoading()) {
+                  <option value="">Loading delivery areas…</option>
+                } @else {
+                  <option value="">Select delivery area</option>
+                  @for (area of activeAreas(); track area.code) {
+                    <option [value]="area.code">{{ area.name }}</option>
+                  }
+                }
               </select>
-              @if (form.controls.governorate.touched && form.controls.governorate.invalid) {
-                <small>Choose a governorate.</small>
+              @if (configError()) {
+                <small>Settings could not be loaded. Refresh the page or contact the store.</small>
+              } @else if (!areasLoading() && activeAreas().length === 0) {
+                <small class="areas-empty">No delivery areas are configured yet. Please contact the store.</small>
+              } @else if (form.controls.governorate.touched && form.controls.governorate.invalid) {
+                <small>Choose a delivery area.</small>
               }
             </label>
           </div>
           <label
             >Order notes <span class="optional">(optional)</span
-            ><textarea formControlName="notes" placeholder="Anything we should know?"></textarea>
+            ><textarea formControlName="notes" maxlength="1000" placeholder="Anything we should know?"></textarea>
           </label>
         </section>
         <section class="form-section payment-section">
@@ -107,75 +117,63 @@
             <span>03</span>
             <div>
               <h2>PAYMENT METHOD</h2>
-              <p>Choose where you’ll send your payment.</p>
+          <p>Payment is handled manually. The store confirms transfers after receiving them.</p>
             </div>
           </div>
           <div class="payment-options" role="group" aria-label="Choose a payment method">
-            <button
+            @for (method of storeConfig.config()?.payment_methods ?? []; track method) { <button
               class="payment-card"
-              [class.selected]="paymentMethod() === 'instapay'"
-              [attr.aria-pressed]="paymentMethod() === 'instapay'"
+              [class.selected]="paymentMethod() === method"
+              [attr.aria-pressed]="paymentMethod() === method"
               type="button"
-              (click)="paymentMethod.set('instapay')"
+              (click)="paymentMethod.set(method)"
             >
               <span class="payment-card-top"
-                ><span class="payment-mark instapay-mark">IP</span
+                ><span class="payment-mark" [class.instapay-mark]="method === 'instapay'" [class.vodafone-mark]="method === 'vodafone_cash'">{{ method === 'instapay' ? 'IP' : method === 'vodafone_cash' ? 'VF' : 'COD' }}</span
                 ><span class="payment-check"></span
               ></span>
-              <strong>InstaPay</strong>
-              <small>Transfer to this number</small>
-              <b class="payment-number">01068727501</b>
+              <strong>{{ method === 'instapay' ? 'InstaPay' : method === 'vodafone_cash' ? 'Vodafone Cash' : 'Cash on delivery' }}</strong>
+          @if (method !== 'cash_on_delivery') { <small>{{ paymentDetails(method) || 'Payment instructions are not configured. Contact the store before ordering.' }}</small> }
+              @else { <small>Pay when your order is delivered.</small> }
             </button>
-            <button
-              class="payment-card"
-              [class.selected]="paymentMethod() === 'vodafone-cash'"
-              [attr.aria-pressed]="paymentMethod() === 'vodafone-cash'"
-              type="button"
-              (click)="paymentMethod.set('vodafone-cash')"
-            >
-              <span class="payment-card-top"
-                ><span class="payment-mark vodafone-mark">VF</span
-                ><span class="payment-check"></span
-              ></span>
-              <strong>Vodafone Cash</strong>
-              <small>Transfer to this number</small>
-              <b class="payment-number">01068727501</b>
-            </button>
+            }
           </div>
-          <p class="payment-note">
-            After placing your order, WhatsApp will open with your order details ready to send.
-          </p>
+          @if (!(storeConfig.config()?.payment_methods?.length)) { <p role="alert">The store has not enabled a payment method yet.</p> }
         </section>
-        <button class="button button-green full-button">PLACE ORDER <span>↙</span></button>
+        @if (error()) {
+          <p class="form-error" role="alert">{{ error() }}</p>
+        }
+        <button class="button button-green full-button" type="submit" [disabled]="saving()">
+          {{ saving() ? 'PLACING ORDER...' : 'PLACE ORDER' }} <span>↙</span>
+        </button>
+        </fieldset>
       </form>
       <aside class="order-summary">
         <div class="eyebrow">YOUR ORDER</div>
-        @for (item of store.cart(); track item.product.id + item.size) {
+        @for (item of store.cart(); track item.product.id + ':' + item.size + ':' + item.color) {
           <div class="checkout-item">
-            <img [src]="item.product.image" [alt]="item.product.name" />
+            <img [src]="item.product.image" [alt]="item.product.name" (error)="$any($event.target).src='/images/product-placeholder.svg'" />
             <div>
               <strong>{{ item.product.name }}</strong
               ><small>{{ item.color }} / {{ item.size }} · Qty {{ item.quantity }}</small>
             </div>
-            <span>EGP {{ item.product.price * item.quantity | number }}</span>
+            <span>{{ storeConfig.currencyCode() }} {{ item.product.price * item.quantity | number }}</span>
           </div>
         }
         <div class="summary-line">
-          <span>Subtotal</span><span>EGP {{ store.subtotal() | number }}</span>
+          <span>Estimated subtotal</span><span>{{ storeConfig.currencyCode() }} {{ store.subtotal() | number }}</span>
         </div>
         <div class="summary-line">
-          <span>Shipping</span><span>{{ store.subtotal() > 2000 ? 'FREE' : 'EGP 75' }}</span>
+          <span>Estimated shipping</span>
+          @if (estimatedShipping() === null) { <span>Select an area</span> }
+          @else if (estimatedShipping() === 0) { <span>FREE</span> }
+          @else { <span>{{ storeConfig.config()?.currency_code }} {{ estimatedShipping() | number }}</span> }
         </div>
-        @if (store.discount()) {
-          <div class="summary-line discount">
-            <span>Discount</span><span>− EGP {{ store.discount() | number }}</span>
-          </div>
-        }
         <div class="summary-total">
           <span>TOTAL</span
-          ><strong>EGP {{ store.total() + (store.subtotal() > 2000 ? 0 : 75) | number }}</strong>
+            ><strong>{{ storeConfig.config()?.currency_code }} {{ estimatedTotal() | number }}</strong>
         </div>
-        <div class="secure-note">⌑ SECURE CHECKOUT</div>
+        <div class="secure-note">Estimate only. Coupon, shipping, and final total are confirmed by the server.</div>
       </aside>
     </div>
   }

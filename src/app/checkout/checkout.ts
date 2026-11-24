@@ -1,8 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { StoreService } from '../store.service';
+import { CartItem, StoreService } from '../store.service';
+import { ProductService } from '../product.service';
 import { DecimalPipe } from '@angular/common';
+import { PaymentMethod, StoreConfigService } from '../store-config.service';
 
 @Component({
   imports: [ReactiveFormsModule, DecimalPipe, RouterLink],
@@ -10,15 +12,26 @@ import { DecimalPipe } from '@angular/common';
   styleUrl: './checkout.css',
   templateUrl: './checkout.html',
 })
-export class Checkout {
-  private static readonly WHATSAPP_PHONE = '201068727501';
-  readonly paymentMethod = signal<'instapay' | 'vodafone-cash'>('instapay');
+export class Checkout implements OnInit {
+  readonly paymentMethod = signal<PaymentMethod | null>(null);
   private fb = inject(FormBuilder);
   private router = inject(Router);
   readonly store = inject(StoreService);
+  readonly productService = inject(ProductService);
+  readonly storeConfig = inject(StoreConfigService);
   readonly complete = signal(false);
+  readonly saving = signal(false);
+  readonly error = signal('');
   readonly orderId = signal('');
+  readonly confirmedTotal = signal<number | null>(null);
+  readonly confirmedCurrency = signal('');
   readonly whatsappLink = signal('');
+  /** Areas that are currently marked active — drives the <select> options. */
+  readonly activeAreas = computed(() => this.storeConfig.areas().filter((a) => a.active));
+  /** True while StoreConfigService is fetching settings + areas. */
+  readonly areasLoading = computed(() => this.storeConfig.loading());
+  /** Non-empty string when settings/areas failed to load. */
+  readonly configError = computed(() => this.storeConfig.error());
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     phone: ['', [Validators.required, Validators.pattern(/^[+\d][\d\s-]{7,15}$/)]],
@@ -29,7 +42,14 @@ export class Checkout {
     governorate: ['', Validators.required],
     notes: [''],
   });
-  submit() {
+  async ngOnInit() {
+    try { await Promise.all([this.storeConfig.load(), this.productService.refreshCartProducts()]); }
+    catch (error) { this.error.set(error instanceof Error ? error.message : 'Could not prepare checkout.'); }
+    const firstMethod = this.storeConfig.config()?.payment_methods[0];
+    if (firstMethod) this.paymentMethod.set(firstMethod);
+  }
+  async submit() {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -38,50 +58,111 @@ export class Checkout {
       this.router.navigate(['/cart']);
       return;
     }
-    const checkoutDetails = {
-      ...this.form.getRawValue(),
-      paymentMethod: this.paymentMethod(),
-      paymentNumber: '201068727501',
-    };
-    const orderMessage = this.buildWhatsAppMessage(checkoutDetails);
-    const order = this.store.placeOrder(checkoutDetails);
-    if (!order) {
-      this.router.navigate(['/cart']);
+    if (this.store.cart().some((item) => !item.product.active || this.store.variantStock(item.product, item.size, item.color) < 1)) {
+      this.error.set('One or more selected product variants are no longer available. Update your cart before ordering.');
       return;
     }
-
-    this.orderId.set(order.id);
-    this.complete.set(true);
-    const whatsappMessage = `Order number: ${order.id}\n${orderMessage}`;
-    this.whatsappLink.set(
-      `https://wa.me/${Checkout.WHATSAPP_PHONE}?text=${encodeURIComponent(whatsappMessage)}`,
+    const checkoutDetails = this.form.getRawValue();
+    // Validate that the selected governorate code exists as an active area in the
+    // loaded config. This catches stale form values and guards against RPC rejection.
+    const selectedArea = this.storeConfig.areas().find(
+      (a) => a.code === checkoutDetails.governorate && a.active,
     );
+    if (!selectedArea) {
+      this.error.set(
+        this.activeAreas().length === 0
+          ? 'No delivery areas are configured yet. Please contact the store.'
+          : 'The selected delivery area is no longer available. Please choose another.',
+      );
+      return;
+    }
+    const selectedPaymentMethod = this.paymentMethod();
+    if (!selectedPaymentMethod) {
+      this.error.set('Choose a payment method configured by this store.');
+      return;
+    }
+    this.saving.set(true);
+    this.error.set('');
+    try {
+      const order = await this.store.placeOrder(checkoutDetails, selectedPaymentMethod);
+      this.orderId.set(order.id);
+      this.confirmedTotal.set(order.total);
+      this.confirmedCurrency.set(order.currencyCode || this.storeConfig.currencyCode());
+      this.complete.set(true);
+      const orderMessage = this.buildWhatsAppMessage(
+        checkoutDetails,
+        order.lines,
+        order.total,
+        selectedPaymentMethod,
+        order.currencyCode || this.storeConfig.currencyCode(),
+      );
+      const whatsappNumber = this.storeConfig.config()?.whatsapp_number.replace(/\D/g, '');
+      if (whatsappNumber) {
+        const whatsappMessage = `Order number: ${order.id}\n${orderMessage}`;
+        this.whatsappLink.set(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`);
+      }
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Could not place the order. Please try again.');
+    } finally {
+      this.saving.set(false);
+    }
   }
 
-  private buildWhatsAppMessage(details: ReturnType<typeof this.form.getRawValue>): string {
-    const paymentName = this.paymentMethod() === 'instapay' ? 'InstaPay' : 'Vodafone Cash';
-    const products = this.store
-      .cart()
+  private buildWhatsAppMessage(
+    details: ReturnType<typeof this.form.getRawValue>,
+    cart: CartItem[],
+    orderTotal: number,
+    paymentMethod: PaymentMethod,
+    currencyCode: string,
+  ): string {
+    const paymentName = paymentMethod === 'instapay' ? 'InstaPay'
+      : paymentMethod === 'vodafone_cash' ? 'Vodafone Cash' : 'Cash on delivery';
+    const products = cart
       .map(
         ({ product, quantity, size, color }) =>
-          `• ${product.name} (${color}, ${size}) × ${quantity} — EGP ${product.price * quantity}`,
+          `• ${product.name} (${color}, ${size}) × ${quantity} — ${currencyCode} ${product.price * quantity}`,
       )
       .join('\n');
 
     return [
-      'New order from Spider House',
+      `New order from ${this.storeConfig.config()?.store_name || 'the store'}`,
       `Name: ${details.firstName} ${details.lastName}`,
       `Phone: ${details.phone}`,
       `Email: ${details.email}`,
-      `Address: ${details.address}, ${details.city}, ${details.governorate}`,
+      `Address: ${details.address}, ${details.city}, ${this.selectedAreaName(details.governorate)}`,
       `Payment: ${paymentName}`,
-      `Transfer number: 201068727501`,
+      paymentMethod === 'cash_on_delivery' ? 'Payment due on delivery.' : `Payment status: ${this.paymentStatusLabel(paymentMethod)}`,
       'Items:',
       products,
-      `Total: EGP ${this.store.grandTotal()}`,
+      `Total: ${currencyCode} ${orderTotal}`,
       details.notes ? `Notes: ${details.notes}` : '',
     ]
       .filter(Boolean)
       .join('\n');
+  }
+
+  paymentStatusLabel(method: PaymentMethod) { return method === 'cash_on_delivery' ? 'unpaid, due on delivery' : 'pending manual confirmation'; }
+  /** Returns the human-readable area name for a given code, falling back to the code itself. */
+  selectedAreaName(code: string): string {
+    return this.storeConfig.areas().find((a) => a.code === code)?.name ?? code;
+  }
+  paymentDetails(method: PaymentMethod) {
+    const config = this.storeConfig.config();
+    return method === 'instapay' ? config?.instapay_details ?? ''
+      : method === 'vodafone_cash' ? config?.vodafone_cash_details ?? '' : '';
+  }
+  estimatedShipping() {
+    const config = this.storeConfig.config();
+    const code = this.form.controls.governorate.value;
+    const area = this.storeConfig.areas().find((item) => item.code === code && item.active);
+    if (!config || !area || config.free_shipping_threshold === null) return null;
+    return this.store.subtotal() >= config.free_shipping_threshold ? 0 : (area.delivery_fee ?? config.shipping_fee);
+  }
+  estimatedTotal() { return this.store.subtotal() + (this.estimatedShipping() ?? 0); }
+  orderPaymentStatus() {
+    const status = this.store.orders().find((order) => order.id === this.orderId())?.paymentStatus;
+    if (status === 'manually_confirmed') return 'manually confirmed by the store';
+    if (status === 'unpaid') return 'unpaid, due on delivery';
+    return 'pending manual confirmation';
   }
 }

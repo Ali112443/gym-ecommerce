@@ -1,19 +1,21 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatIcon } from '@angular/material/icon';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ThemeService } from '../../theme.service/theme.service';
 import { StoreService } from '../../store.service';
 import { AuthService } from '../../auth.service';
+import { StoreConfigService } from '../../store-config.service';
 
 @Component({
-  imports: [MatToolbarModule, MatIcon, RouterLink, RouterLinkActive],
+  imports: [MatIconModule, MatToolbarModule, RouterLink, RouterLinkActive],
   selector: 'app-header',
   templateUrl: './header.html',
   styleUrl: './header.css',
 })
 export class Header {
   readonly auth = inject(AuthService);
+  readonly storeConfig = inject(StoreConfigService);
   readonly themeService = inject(ThemeService);
   readonly store = inject(StoreService);
   readonly menuOpen = signal(false);

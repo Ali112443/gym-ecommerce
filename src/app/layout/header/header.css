@@ -49,6 +49,7 @@
   font-size: 1.7rem;
   line-height: 1;
 }
+.brand-logo { width:2.4rem; height:2.4rem; object-fit:contain; }
 
 .brand-copy {
   font-size: 0.94rem;
@@ -93,9 +94,13 @@
 .theme-button mat-icon,
 .menu-button mat-icon,
 .menu-close mat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 21px;
   height: 21px;
   font-size: 21px;
+  line-height: 1;
 }
 .theme-button:hover,
 .menu-button:hover,

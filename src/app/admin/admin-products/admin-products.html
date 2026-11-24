@@ -14,15 +14,12 @@
 
     <label>
       Category
-      <select formControlName="category">
-        <option>T-Shirts</option>
-        <option>Shorts</option>
-        <option>Accessories</option>
-      </select>
+      <input formControlName="category" list="product-categories" placeholder="Type an existing or new category" />
+      <datalist id="product-categories">@for (category of productService.categories(); track category) { <option [value]="category"></option> }</datalist>
     </label>
 
     <label>
-      Price (EGP)
+      Price ({{ storeConfig.currencyCode() }})
       <input type="number" formControlName="price" />
     </label>
 
@@ -67,24 +64,46 @@
   <div class="admin-list-head">
     <h2>All products</h2>
     <span>{{ productService.products().length }}</span>
+    <select aria-label="Filter product status" [value]="activeFilter()" (change)="activeFilter.set($any($event.target).value); refreshAdminCatalog()">
+      <option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option>
+    </select>
   </div>
+  @if (productService.loading()) { <p role="status">Loading products and inventory…</p> }
+  @if (productService.error()) { <p role="alert">{{ productService.error() }}</p> }
 
   <div class="admin-list">
     @for (product of productService.products(); track product.id) {
       <div class="admin-row" [class.is-editing]="editingId() === product.id">
-        <img [src]="product.image" [alt]="product.name" />
+        <img [src]="product.image" [alt]="product.name" (error)="$any($event.target).src='/images/product-placeholder.svg'" />
         <div class="admin-row-info">
           <span class="admin-row-name">{{ product.name }}</span>
           <small>{{ product.category }}</small>
         </div>
-        <strong>EGP {{ product.price | number }}</strong>
+        <strong>{{ storeConfig.currencyCode() }} {{ product.price | number }}</strong>
+        <span>{{ product.active ? 'Active' : 'Inactive' }}</span>
+        <div class="variant-stock-list">
+          @for (variant of product.variants; track variant.id) {
+            <div class="variant-stock-row">
+              <label>{{ variant.color }} / {{ variant.size }}{{ variant.active ? '' : ' (retired variant)' }}
+                <input #variantStock type="number" min="0" step="1" [value]="'' + (variant.stock ?? 0)"
+                  [disabled]="!variant.active"
+                  (change)="setVariantStock(variant.id, variantStock.value)" />
+              </label>
+              <button type="button" [disabled]="saving()" (click)="toggleVariant(variant.id, !variant.active)">{{ variant.active ? 'Disable variant' : 'Enable variant' }}</button>
+            </div>
+          } @empty {
+            <small>No size/color variants are configured.</small>
+          }
+        </div>
         <div class="admin-row-actions">
           <button class="btn-edit" type="button" (click)="startEdit(product)">Edit</button>
-          <button class="btn-delete" type="button" (click)="remove(product.id)">Delete</button>
+          <button class="btn-edit" type="button" [disabled]="saving()" (click)="toggleActive(product)">{{ product.active ? 'Deactivate' : 'Activate' }}</button>
+          <button class="btn-delete" type="button" [disabled]="saving()" (click)="remove(product.id)">Delete</button>
         </div>
       </div>
     } @empty {
       <p class="admin-empty">No products yet. Add your first one above.</p>
     }
   </div>
+  @if (productService.hasMoreAdminCatalog()) { <button type="button" [disabled]="productService.loading()" (click)="refreshAdminCatalog(true)">LOAD MORE PRODUCTS</button> }
 </section>

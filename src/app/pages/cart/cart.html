@@ -15,20 +15,21 @@
         <div class="cart-labels">
           <span>PRODUCT</span><span>QUANTITY</span><span>SUBTOTAL</span>
         </div>
-        @for (item of store.cart(); track item.product.id + item.size + item.color) {
+        @for (item of store.cart(); track item.product.id + ':' + item.size + ':' + item.color) {
           <article class="cart-row">
-            <img [src]="item.product.image" [alt]="item.product.name" />
+            <img [src]="item.product.image" [alt]="item.product.name" (error)="$any($event.target).src='/images/product-placeholder.svg'" />
             <div class="cart-product">
               <a [routerLink]="['/product', item.product.id]">{{ item.product.name }}</a><span
                 >{{ item.color }} / {{ item.size }}</span
-              ><strong>EGP {{ item.product.price | number }}</strong>
+              ><strong>{{ storeConfig.config()?.currency_code }} {{ item.product.price | number }}</strong>
             </div>
             <div class="quantity-control">
               <button (click)="quantity(item, -1)">−</button><span>{{ item.quantity }}</span
               ><button (click)="quantity(item, 1)">＋</button>
             </div>
+            @if (unavailable(item)) { <p class="coupon-message" role="alert">This size/color is currently unavailable. Remove it before checkout.</p> }
             <div class="line-total">
-              EGP {{ item.product.price * item.quantity | number
+              {{ storeConfig.config()?.currency_code }} {{ item.product.price * item.quantity | number
               }}<button class="remove-item" (click)="remove(item)">REMOVE</button>
             </div>
           </article>
@@ -37,11 +38,10 @@
       <aside class="order-summary">
         <div class="eyebrow">ORDER SUMMARY</div>
         <div class="summary-line">
-          <span>Subtotal</span><span>EGP {{ store.subtotal() | number }}</span>
+          <span>Estimated subtotal</span><span>{{ storeConfig.config()?.currency_code }} {{ store.subtotal() | number }}</span>
         </div>
         <div class="summary-line">
-          <span>Shipping</span
-          ><span>{{ store.subtotal() > 2000 ? 'FREE' : 'Calculated at checkout' }}</span>
+          <span>Shipping</span><span>Calculated for your delivery area at checkout</span>
         </div>
         <div class="coupon">
           <input
@@ -53,18 +53,14 @@
         @if (couponMessage) {
           <small class="coupon-message">{{ couponMessage }}</small>
         }
-        @if (store.discount()) {
-          <div class="summary-line discount">
-            <span>IRON15 discount</span><span>− EGP {{ store.discount() | number }}</span>
-          </div>
-        }
         <div class="summary-total">
-          <span>TOTAL</span><strong>EGP {{ store.total() | number }}</strong>
+          <span>PRODUCTS ESTIMATE</span><strong>{{ storeConfig.config()?.currency_code }} {{ store.grandTotal() | number }}</strong>
         </div>
-        <a routerLink="/checkout" class="button button-green full-button"
+        <small>Shipping and coupon are not included. The server calculates and validates your final total at checkout.</small>
+        <a [routerLink]="store.cart().some(unavailable) ? null : '/checkout'" class="button button-green full-button" [attr.aria-disabled]="store.cart().some(unavailable)"
           >PROCEED TO CHECKOUT <span>↙</span></a
         >
-        <div class="secure-note">⌑ SECURE CHECKOUT · ALL MAJOR CARDS</div>
+        <div class="secure-note">Order totals are verified by the server</div>
       </aside>
     </div>
   } @else {

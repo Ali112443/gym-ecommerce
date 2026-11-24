@@ -51,6 +51,15 @@ form {
   display: grid;
   gap: 1.5rem;
 }
+form fieldset {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+form fieldset:disabled { opacity: .72; }
 .form-section {
   display: grid;
   gap: 1.1rem;
@@ -124,6 +133,9 @@ textarea:focus {
 label small {
   color: #d64f58;
   font-size: 0.7rem;
+}
+label small.areas-empty {
+  color: var(--text-muted);
 }
 .form-two {
   display: grid;

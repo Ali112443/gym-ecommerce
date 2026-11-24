@@ -2,39 +2,184 @@
   <div class="breadcrumbs"><a routerLink="/">HOME</a><span>/</span>MY ORDERS</div>
   <div class="page-title-row">
     <div>
-      <div class="eyebrow">YOUR TRAINING JOURNEY</div>
+      <div class="eyebrow">ORDER HISTORY</div>
       <h1>
         MY ORDERS <span>({{ store.orders().length }})</span>
       </h1>
     </div>
     <button class="account-link logout-link" type="button" (click)="auth.signOut()">SIGN OUT</button>
   </div>
-  @if (store.orders().length) {
+  @if (auth.isAdmin()) {
+    <section class="admin-dashboard" aria-label="Order dashboard">
+      <div class="dashboard-head">
+        <div>
+          <h2>STORE PERFORMANCE</h2>
+          <p class="dashboard-note">Confirmed revenue counts non-cancelled orders marked manually confirmed.</p>
+        </div>
+        <div class="dashboard-controls">
+          <label>
+            Low-stock threshold
+            <input type="number" min="0" step="1" placeholder="e.g. 5" [value]="lowStockThreshold()" (input)="lowStockThreshold.set($any($event.target).value)" />
+          </label>
+          <button class="btn-secondary" type="button" [disabled]="store.dashboardLoading()" (click)="loadDashboard()">
+            {{ store.dashboardLoading() ? 'LOADING…' : 'REFRESH DASHBOARD' }}
+          </button>
+        </div>
+      </div>
+      @if (store.dashboardError()) { <p class="orders-alert" role="alert">{{ store.dashboardError() }}</p> }
+      @if (store.adminDashboard(); as stats) {
+        <div class="dashboard-stats">
+          <article><small>TOTAL ORDERS</small><strong>{{ stats.total_orders }}</strong></article>
+          <article><small>PENDING ORDERS</small><strong>{{ stats.pending_orders }}</strong></article>
+          <article><small>COMPLETED ORDERS</small><strong>{{ stats.completed_orders }}</strong></article>
+          <article><small>CONFIRMED REVENUE</small><strong>{{ storeConfig.currencyCode() }} {{ stats.eligible_revenue | number }}</strong></article>
+        </div>
+        <div class="dashboard-lists">
+          <div>
+            <h3>RECENT ORDERS</h3>
+            @for (recent of stats.recent_orders; track recent.id) {
+              <p class="dashboard-list-row">#{{ recent.id }} · {{ recent.status }} · {{ paymentLabel(recent.payment_status) }} · {{ storeConfig.currencyCode() }} {{ recent.total | number }}</p>
+            } @empty {
+              <p class="dashboard-note">No recent orders yet.</p>
+            }
+          </div>
+          <div>
+            <h3>LOW-STOCK VARIANTS</h3>
+            @if (stats.low_stock_threshold === null) {
+              <p class="dashboard-note">Enter a low-stock threshold above and refresh to list affected variants.</p>
+            } @else {
+              <p class="dashboard-note">{{ stats.low_stock_count }} variant(s) at or below {{ stats.low_stock_threshold }} units.</p>
+              @for (variant of stats.low_stock_variants; track variant.id) {
+                <p class="dashboard-list-row">Product #{{ variant.product_id }} · {{ variant.color }} / {{ variant.size }} · {{ variant.stock }} left</p>
+              }
+            }
+          </div>
+        </div>
+      }
+    </section>
+    <div class="order-filters">
+      <input aria-label="Search orders" placeholder="Search order ID, email, or phone" [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="reloadOrders()" />
+      <select aria-label="Filter order status" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value); reloadOrders()">
+        <option value="">All order statuses</option>
+        <option>Processing</option>
+        <option>Shipped</option>
+        <option>Delivered</option>
+        <option>Cancelled</option>
+      </select>
+      <select aria-label="Filter payment status" [value]="paymentFilter()" (change)="paymentFilter.set($any($event.target).value); reloadOrders()">
+        <option value="">All payment statuses</option>
+        <option value="pending">Pending</option>
+        <option value="manually_confirmed">Manually confirmed</option>
+        <option value="unpaid">Unpaid</option>
+      </select>
+      <button class="btn-secondary" type="button" (click)="reloadOrders()">SEARCH</button>
+    </div>
+  }
+  @if (store.ordersLoading()) {
+    <div class="empty-state" role="status">
+      <p>Loading your orders…</p>
+    </div>
+  } @else if (store.ordersError()) {
+    <div class="empty-state" role="alert">
+      <h2>Orders could not be loaded.</h2>
+      <p>{{ store.ordersError() }}</p>
+      <button class="button button-green" type="button" (click)="store.loadOrders()">TRY AGAIN</button>
+    </div>
+  } @else if (store.orders().length) {
     <div class="orders-list">
       @for (order of store.orders(); track order.id) {
         <article class="order-card">
           <div class="order-card-top">
             <div>
-              <small>ORDER NUMBER</small><strong>{{ order.id }}</strong>
+              <small>ORDER NUMBER</small><strong>#{{ order.id }}</strong>
             </div>
             <div>
-              <small>PLACED ON</small><strong>{{ order.date }}</strong>
+              <small>PLACED ON</small><strong>{{ order.date || '—' }}</strong>
             </div>
             <div>
               <small>ITEMS</small><strong>{{ order.items }} product(s)</strong>
             </div>
             <div>
-              <small>ORDER TOTAL</small><strong>EGP {{ order.total | number }}</strong>
+              <small>ORDER TOTAL</small><strong>{{ order.currencyCode || storeConfig.currencyCode() }} {{ order.total | number }}</strong>
             </div>
-            <span class="order-status"><i></i>{{ order.status }}</span>
+            <span class="order-status" [class]="statusClass(order.status)"><i></i>{{ order.status }}</span>
           </div>
-          <div class="order-progress">
-            <span class="complete"><i>✓</i>Order placed</span><b></b><span><i>02</i>Preparing</span
-            ><b></b><span><i>03</i>On its way</span><b></b><span><i>04</i>Delivered</span>
+          <div class="order-meta-bar">
+            <span>Method: <strong>{{ paymentMethodLabel(order.paymentMethod) }}</strong></span>
+            <span>Payment: <strong>{{ paymentLabel(order.paymentStatus) }}</strong></span>
           </div>
+          <details class="order-details">
+            <summary>ORDER DETAILS · {{ order.lines.length }} line(s)</summary>
+            <div class="order-lines">
+              @for (line of order.lines; track line.product.id + ':' + line.size + ':' + line.color) {
+                <div class="order-line">
+                  <img [src]="line.product.image || '/images/product-placeholder.svg'" [alt]="line.product.name" (error)="$any($event.target).src='/images/product-placeholder.svg'" />
+                  <div>
+                    <span class="order-line-name">{{ line.product.name }}</span>
+                    <small>{{ line.color }} / {{ line.size }} · Qty {{ line.quantity }}</small>
+                  </div>
+                  <strong>{{ order.currencyCode || storeConfig.currencyCode() }} {{ line.product.price * line.quantity | number }}</strong>
+                </div>
+              }
+            </div>
+            @if (order.subtotal !== null) {
+              <div class="order-breakdown">
+                <div><span>Subtotal</span><span>{{ order.currencyCode || storeConfig.currencyCode() }} {{ order.subtotal | number }}</span></div>
+                @if (order.discount) {
+                  <div><span>Discount{{ order.couponCode ? ' (' + order.couponCode + ')' : '' }}</span><span>-{{ order.currencyCode || storeConfig.currencyCode() }} {{ order.discount | number }}</span></div>
+                }
+                <div><span>Shipping</span><span>{{ order.shippingFee === 0 ? 'FREE' : ((order.currencyCode || storeConfig.currencyCode()) + ' ' + (order.shippingFee | number)) }}</span></div>
+              </div>
+            }
+            @if (shippingInfo(order.shipping); as info) {
+              <div class="order-shipping">
+                <small>DELIVERY DETAILS</small>
+                @if (info.name) { <p><strong>{{ info.name }}</strong></p> }
+                @if (info.address) { <p>{{ info.address }}</p> }
+                @if (info.phone || info.email) { <p>{{ info.phone }}{{ info.phone && info.email ? ' · ' : '' }}{{ info.email }}</p> }
+                @if (info.notes) { <p class="order-notes">Notes: {{ info.notes }}</p> }
+              </div>
+            }
+          </details>
+          @if (!auth.isAdmin() && order.status === 'Processing') {
+            <div class="order-actions">
+              <button class="btn-danger-outline" type="button" [disabled]="!!actionBusy()" (click)="cancelOwnOrder(order.id)">
+                {{ actionBusy() === order.id ? 'CANCELLING…' : 'CANCEL ORDER' }}
+              </button>
+            </div>
+          }
+          @if (auth.isAdmin()) {
+            <div class="admin-order-actions">
+              @if (order.paymentStatus === 'pending' || (order.paymentMethod === 'cash_on_delivery' && order.paymentStatus === 'unpaid')) {
+                <button type="button" [disabled]="!!actionBusy()" (click)="updateOrder(order.id, { payment_status: 'manually_confirmed' })">MARK PAYMENT RECEIVED</button>
+              }
+              @if (order.status === 'Processing') {
+                <button type="button" [disabled]="!!actionBusy() || !canMarkShipped(order)" (click)="updateOrder(order.id, { status: 'Shipped' })">MARK SHIPPED</button>
+                <button class="btn-danger-outline" type="button" [disabled]="!!actionBusy() || !canCancel(order)" (click)="updateOrder(order.id, { status: 'Cancelled' })">CANCEL ORDER</button>
+              } @else if (order.status === 'Shipped') {
+                <button type="button" [disabled]="!!actionBusy()" (click)="updateOrder(order.id, { status: 'Delivered' })">MARK DELIVERED</button>
+              }
+            </div>
+          }
+          @if (actionError()) { <p class="orders-alert" role="alert">{{ actionError() }}</p> }
+          @if (order.status === 'Cancelled') {
+            <div class="order-progress cancelled" role="status">Order cancelled</div>
+          } @else {
+            <div class="order-progress">
+              <span [class.complete]="progressIndex(order.status) >= 0"><i>01</i>Order received</span><b></b>
+              <span [class.complete]="progressIndex(order.status) >= 1"><i>02</i>Processing</span><b></b>
+              <span [class.complete]="progressIndex(order.status) >= 2"><i>03</i>Shipped</span><b></b>
+              <span [class.complete]="progressIndex(order.status) >= 3"><i>04</i>Delivered</span>
+            </div>
+          }
         </article>
       }
     </div>
+    @if (store.ordersHasMore()) {
+      <div class="orders-load-more">
+        <button class="btn-secondary" type="button" [disabled]="store.ordersLoading()" (click)="loadMore()">LOAD MORE ORDERS</button>
+      </div>
+    }
   } @else {
     <div class="empty-state">
       <span class="empty-icon">↗</span>

@@ -1,11 +1,13 @@
 import { Injectable } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { environment } from '../environments/environment';
+import { getRuntimeConfig } from './runtime-config';
 
 @Injectable({ providedIn: 'root' })
 export class SupabaseService {
-  readonly client: SupabaseClient = createClient(
-    environment.supabaseUrl,
-    environment.supabasePublishableKey,
-  );
+  readonly client: SupabaseClient;
+
+  constructor() {
+    const config = getRuntimeConfig();
+    this.client = createClient(config.supabaseUrl, config.supabasePublishableKey);
+  }
 }

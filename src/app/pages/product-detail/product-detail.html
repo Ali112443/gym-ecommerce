@@ -4,24 +4,26 @@
     PRODUCT
   </div>
 
+  @if (loading()) { <p role="status">Loading product…</p> }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
   @if (product(); as item) {
     <section class="product-layout">
       <div class="product-photo">
-        <img [src]="item.image" [alt]="item.name" />
+        <img [src]="item.image" [alt]="item.name" (error)="$any($event.target).src='/images/product-placeholder.svg'" />
         @if (item.badge) {
           <span class="product-badge">{{ item.badge }}</span>
         }
       </div>
       <div class="product-info">
-        <span class="eyebrow">{{ item.category }} / SPIDER HOUSE</span>
+        <span class="eyebrow">{{ item.category }} / {{ storeConfig.storeName() }}</span>
         <h1>{{ item.name }}</h1>
         <div class="rating">
           ★ {{ item.rating }} <span>({{ item.reviews }} reviews)</span>
         </div>
         <div class="price-row">
-          <strong>EGP {{ item.price | number }}</strong>
+          <strong>{{ storeConfig.currencyCode() }} {{ item.price | number }}</strong>
           @if (item.oldPrice) {
-            <del>EGP {{ item.oldPrice | number }}</del>
+            <del>{{ storeConfig.currencyCode() }} {{ item.oldPrice | number }}</del>
           }
         </div>
         <p class="description">{{ item.description }}</p>
@@ -34,6 +36,7 @@
             @for (color of item.colors; track color) {
               <button
                 type="button"
+                [disabled]="!hasAvailableColor(color)"
                 [class.selected]="(selectedColor() || item.colors[0]) === color"
                 (click)="selectedColor.set(color)"
               >
@@ -51,6 +54,7 @@
             @for (size of item.sizes; track size) {
               <button
                 type="button"
+                [disabled]="!hasAvailableSize(size)"
                 [class.selected]="(selectedSize() || item.sizes[0]) === size"
                 (click)="selectedSize.set(size)"
               >
@@ -60,16 +64,79 @@
           </div>
         </div>
 
-        <button class="add-button" type="button" (click)="addToBag()">
-          {{ added() ? 'ADDED TO YOUR BAG' : 'ADD TO BAG' }} <span>＋</span>
+        <button class="add-button" type="button" [disabled]="variantStock(selectedSize() || item.sizes[0], selectedColor() || item.colors[0]) < 1" (click)="addToBag()">
+          {{ variantStock(selectedSize() || item.sizes[0], selectedColor() || item.colors[0]) < 1 ? 'UNAVAILABLE' : added() ? 'ADDED TO YOUR BAG' : 'ADD TO BAG' }} <span>＋</span>
         </button>
         <button class="wishlist-button" type="button" (click)="store.toggleWishlist(item.id)">
           {{ store.wishlist().includes(item.id) ? '♥ REMOVE FROM WISHLIST' : '♡ SAVE TO WISHLIST' }}
         </button>
-        <p class="shipping-note">Complimentary shipping on orders over EGP 2,000.</p>
+        <p class="shipping-note">Delivery fees and eligible free-shipping offers are shown at checkout.</p>
       </div>
     </section>
-  } @else {
+
+    <section class="reviews-section" aria-label="Customer reviews">
+      <div class="reviews-header">
+        <div>
+          <span class="eyebrow">VERIFIED FEEDBACK</span>
+          <h2>CUSTOMER REVIEWS ({{ reviewService.reviews().length }})</h2>
+        </div>
+      </div>
+
+      @if (reviewService.unavailable()) {
+        <p class="reviews-note">Customer reviews are not enabled on this store database yet.</p>
+      } @else {
+        @if (auth.isLoggedIn()) {
+          <form class="review-form" [formGroup]="reviewForm" (ngSubmit)="submitReview()">
+            <div class="review-form-row">
+              <label>
+                Rating
+                <select formControlName="rating">
+                  <option [ngValue]="5">5 ★ — Excellent</option>
+                  <option [ngValue]="4">4 ★ — Good</option>
+                  <option [ngValue]="3">3 ★ — Average</option>
+                  <option [ngValue]="2">2 ★ — Fair</option>
+                  <option [ngValue]="1">1 ★ — Poor</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              Your review
+              <textarea formControlName="comment" rows="3" maxlength="1000" placeholder="Share how this item fits and performs..."></textarea>
+            </label>
+            @if (reviewError()) { <p class="form-error" role="alert">{{ reviewError() }}</p> }
+            @if (reviewMessage()) { <p class="form-notice" role="status">{{ reviewMessage() }}</p> }
+            <button class="wishlist-button" type="submit" [disabled]="reviewService.submitting()">
+              {{ reviewService.submitting() ? 'SUBMITTING...' : 'SUBMIT REVIEW' }}
+            </button>
+          </form>
+        } @else {
+          <p class="reviews-note">
+            <a [routerLink]="['/sign-in']" [queryParams]="{ returnUrl: '/product/' + item.id }">Sign in</a> to leave a review for delivered purchases.
+          </p>
+        }
+
+        @if (reviewService.loading()) {
+          <p role="status">Loading reviews…</p>
+        } @else if (reviewService.error()) {
+          <p class="form-error" role="alert">{{ reviewService.error() }}</p>
+        } @else {
+          <div class="reviews-list">
+            @for (review of reviewService.reviews(); track review.id) {
+              <article class="review-card">
+                <div class="review-meta">
+                  <strong>{{ review.displayName }}</strong>
+                  <span>★ {{ review.rating }} · {{ review.createdAt }}</span>
+                </div>
+                <p>{{ review.comment }}</p>
+              </article>
+            } @empty {
+              <p class="reviews-note">No reviews yet. Be the first verified buyer to review this item.</p>
+            }
+          </div>
+        }
+      }
+    </section>
+  } @else if (!loading() && !error()) {
     <section class="not-found">
       <span class="eyebrow">PRODUCT NOT FOUND</span>
       <h1>This piece is out of our collection.</h1>

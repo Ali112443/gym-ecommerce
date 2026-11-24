@@ -11,6 +11,15 @@
 npm-debug.log
 yarn-error.log
 
+# Client/project-specific configuration and secrets
+.env
+.env.*
+!.env.example
+public/config/store.config.json
+*.zip
+supabase/.temp/
+supabase/functions/.env
+
 # IDEs and editors
 .idea/
 .project
