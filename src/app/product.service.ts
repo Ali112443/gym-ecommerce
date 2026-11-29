@@ -41,7 +41,8 @@ export class ProductService {
       const [productRows, variantRows] = await Promise.all([
         this.supabase.from('products')
           .select('id,name,category,price,old_price,rating,reviews,image,badge,description,colors,sizes,active,created_at')
-          .order('id', { ascending: false }),
+          .order('id', { ascending: false })
+          .limit(100),
         this.supabase.from('product_variant_availability')
           .select('id,product_id,size,color,active,available').order('id'),
       ]);
@@ -177,21 +178,51 @@ export class ProductService {
     if (error) throw new Error(error.message);
     if (!data?.length) throw new Error('Product creation was not authorized');
   }
+  private extractStoragePath(url: string | null | undefined): string | null {
+    if (!url) return null;
+    const marker = '/storage/v1/object/public/product-images/';
+    const index = url.indexOf(marker);
+    if (index === -1) return null;
+    const path = url.slice(index + marker.length).split('?')[0];
+    return path || null;
+  }
+
+  private async deleteStorageImage(url: string | null | undefined) {
+    const path = this.extractStoragePath(url);
+    if (!path) return;
+    try {
+      await this.supabase.storage.from('product-images').remove([path]);
+    } catch {
+      // Best-effort cleanup so missing storage objects do not block product management.
+    }
+  }
+
   async update(id: number, input: Partial<NewProduct>) {
-  const { data, error } = await this.supabase
-    .from('products')
-    .update(input)
-    .eq('id', id)
+    let oldImage: string | null = null;
+    if (input.image) {
+      const existing = await this.supabase.from('products').select('image').eq('id', id).maybeSingle();
+      oldImage = existing.data?.image ?? null;
+    }
+    const { data, error } = await this.supabase
+      .from('products')
+      .update(input)
+      .eq('id', id)
       .select('id');
-  if (error) throw new Error(error.message);
-  // لو الـ RLS منعت التعديل، Supabase مبيرجعش error، بيرجع مصفوفة فاضية
-  if (!data?.length) throw new Error('Update failed: not allowed or product not found');
-}
+    if (error) throw new Error(error.message);
+    // لو الـ RLS منعت التعديل، Supabase مبيرجعش error، بيرجع مصفوفة فاضية
+    if (!data?.length) throw new Error('Update failed: not allowed or product not found');
+    if (input.image && oldImage && oldImage !== input.image) {
+      await this.deleteStorageImage(oldImage);
+    }
+  }
 
   async remove(id: number) {
+    const existing = await this.supabase.from('products').select('image').eq('id', id).maybeSingle();
+    const oldImage = existing.data?.image ?? null;
     const { data, error } = await this.supabase.from('products').delete().eq('id', id).select('id');
     if (error) throw new Error(error.message);
     if (!data?.length) throw new Error('Delete was not authorized or the product was not found');
+    await this.deleteStorageImage(oldImage);
   }
 
   async setActive(id: number, active: boolean) {
@@ -244,15 +275,38 @@ export class ProductService {
     if (!data?.length) throw new Error('Variant update was not authorized or variant was not found');
   }
 
+  private async matchesImageMagicBytes(file: File, mimeType: string): Promise<boolean> {
+    const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    if (mimeType === 'image/jpeg') {
+      return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    }
+    if (mimeType === 'image/png') {
+      const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+      return bytes.length >= 8 && sig.every((b, i) => bytes[i] === b);
+    }
+    if (mimeType === 'image/webp') {
+      const text = String.fromCharCode(...bytes.slice(0, 12));
+      return text.startsWith('RIFF') && text.slice(8, 12) === 'WEBP';
+    }
+    if (mimeType === 'image/avif') {
+      const text = String.fromCharCode(...bytes.slice(0, 12));
+      return text.slice(4, 8) === 'ftyp' && (text.slice(8, 12) === 'avif' || text.slice(8, 12) === 'avis');
+    }
+    return false;
+  }
+
   async uploadImage(file: File): Promise<string> {
     const allowedTypes: Record<string, string> = {
       'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif',
     };
     const ext = allowedTypes[file.type];
     if (!ext) throw new Error('Choose a JPEG, PNG, WebP, or AVIF image');
-    if (file.size > 5 * 1024 * 1024) throw new Error('Image must be 5 MiB or smaller');
+    if (file.size <= 0 || file.size > 5 * 1024 * 1024) throw new Error('Image must be between 1 byte and 5 MiB');
+    if (!(await this.matchesImageMagicBytes(file, file.type))) {
+      throw new Error('File content does not match the selected image format');
+    }
     const path = `${crypto.randomUUID()}.${ext}`;
-    const { error } = await this.supabase.storage.from('product-images').upload(path, file);
+    const { error } = await this.supabase.storage.from('product-images').upload(path, file, { contentType: file.type });
     if (error) throw new Error(error.message);
     return this.supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
   }

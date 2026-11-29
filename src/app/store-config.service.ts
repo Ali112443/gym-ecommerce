@@ -10,8 +10,14 @@ export interface StoreConfig {
   whatsapp_number: string; instapay_details: string; vodafone_cash_details: string;
   payment_methods: PaymentMethod[]; currency_code: string; shipping_fee: number | null;
   free_shipping_threshold: number | null;
+  min_order_total?: number; max_order_total?: number;
+  max_pending_orders_per_user?: number; max_orders_per_hour_per_user?: number;
+  unpaid_order_expiry_minutes?: number;
 }
-export interface StoreCoupon { code: string; percent: number; active: boolean; starts_at: string | null; expires_at: string | null; }
+export interface StoreCoupon {
+  code: string; percent: number; active: boolean; starts_at: string | null; expires_at: string | null;
+  min_subtotal: number; max_uses: number | null; max_uses_per_user: number; used_count?: number;
+}
 
 @Injectable({ providedIn: 'root' })
 export class StoreConfigService {
@@ -55,10 +61,18 @@ export class StoreConfigService {
     }
   }
 
+  async loadAdminLimits(): Promise<Pick<StoreConfig, 'min_order_total' | 'max_order_total' | 'max_pending_orders_per_user' | 'max_orders_per_hour_per_user' | 'unpaid_order_expiry_minutes'> | null> {
+    const { data, error } = await this.supabase.from('spider_store_settings')
+      .select('min_order_total,max_order_total,max_pending_orders_per_user,max_orders_per_hour_per_user,unpaid_order_expiry_minutes')
+      .eq('id', 1).maybeSingle();
+    if (error) return null;
+    return data as Pick<StoreConfig, 'min_order_total' | 'max_order_total' | 'max_pending_orders_per_user' | 'max_orders_per_hour_per_user' | 'unpaid_order_expiry_minutes'> | null;
+  }
+
   async loadCoupons() {
     try {
       const { data, error } = await this.supabase.from('spider_store_coupons')
-        .select('code,percent,active,starts_at,expires_at').order('code');
+        .select('code,percent,active,starts_at,expires_at,min_subtotal,max_uses,max_uses_per_user,used_count').order('code');
       if (error) throw new Error(error.message);
       this.coupons.set((data ?? []) as StoreCoupon[]);
     } catch (error) {

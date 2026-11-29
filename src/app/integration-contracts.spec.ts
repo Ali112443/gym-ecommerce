@@ -8,6 +8,11 @@ import { variantQuantityLimit } from './order-rules.mjs';
 import { validateRuntimeConfig } from './runtime-config';
 import { reviewErrorMessage } from './review.service';
 
+function makeFakeJwt(rawHeaderJson: string, rawPayloadJson: string): string {
+  const b64u = (s: string) => Buffer.from(s, 'utf8').toString('base64url');
+  return `${b64u(rawHeaderJson)}.${b64u(rawPayloadJson)}.sig`;
+}
+
 describe('Spider Store integration contracts', () => {
   it('keeps signup confirmation separate from an authenticated session', () => {
     expect(signupResult({ user: { email: 'shopper@example.test' }, session: null })).toEqual({
@@ -60,6 +65,8 @@ describe('Spider Store integration contracts', () => {
     const emptyFallback = { supabaseUrl: '', supabasePublishableKey: '' };
     const devFallback = { supabaseUrl: 'https://default.supabase.co', supabasePublishableKey: 'sb_publishable_dev' };
 
+
+    
     // Production without /config/store.config.json must fail closed
     const prodMissing = validateRuntimeConfig(null, emptyFallback, { requireConfig: true, requireHttps: true });
     expect(prodMissing.config).toBeNull();
@@ -103,6 +110,69 @@ describe('Spider Store integration contracts', () => {
       ),
     ).toEqual({
       config: { supabaseUrl: 'https://client.supabase.co', supabasePublishableKey: 'sb_publishable_client' },
+      error: null,
+    });
+  });
+
+  it('rejects secret keys, service_role JWTs, malformed JWTs, and internal whitespace without leaking key values', () => {
+    const emptyFallback = { supabaseUrl: '', supabasePublishableKey: '' };
+    const opts = { requireConfig: true, requireHttps: true };
+
+    const serviceJwt = makeFakeJwt('{"alg":"HS256"}', '{"role":"service_role"}');
+    const upperServiceJwt = makeFakeJwt('{"alg":"HS256"}', '{"role":"SERVICE_ROLE"}');
+    const spacedHeaderJwt = makeFakeJwt('  {"alg":"HS256"}', ' {"role":"service_role"}');
+    expect(spacedHeaderJwt.startsWith('eyA')).toBe(true);
+
+    // (a) JWT with role 'service_role' -> rejected
+    const resA = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: serviceJwt }, emptyFallback, opts);
+    expect(resA.config).toBeNull();
+    expect(resA.error).toMatch(/privileged key/i);
+    expect(resA.error).not.toContain(serviceJwt);
+
+    // (b) JWT with role 'SERVICE_ROLE' -> rejected
+    const resB = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: upperServiceJwt }, emptyFallback, opts);
+    expect(resB.config).toBeNull();
+    expect(resB.error).toMatch(/privileged key/i);
+    expect(resB.error).not.toContain(upperServiceJwt);
+
+    // (c) JWT with leading JSON whitespace (starts with 'eyA') -> rejected
+    const resC = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: spacedHeaderJwt }, emptyFallback, opts);
+    expect(resC.config).toBeNull();
+    expect(resC.error).toMatch(/privileged key/i);
+    expect(resC.error).not.toContain(spacedHeaderJwt);
+
+    // (d) 'SB_SECRET_xxx' mixed-case -> rejected
+    const mixedSecret = 'SB_SECRET_test_key_value';
+    const resD = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: mixedSecret }, emptyFallback, opts);
+    expect(resD.config).toBeNull();
+    expect(resD.error).toMatch(/privileged key/i);
+    expect(resD.error).not.toContain(mixedSecret);
+
+    // (e) malformed JWTs -> rejected, no throw, no key leak
+    for (const badJwt of ['eyJhbGciOiJIUzI1NiJ9.!!!invalid!!!.sig', 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9']) {
+      const resE = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: badJwt }, emptyFallback, opts);
+      expect(resE.config).toBeNull();
+      expect(resE.error).toMatch(/malformed JWT/i);
+      expect(resE.error).not.toContain(badJwt);
+    }
+
+    // (f) internal whitespace -> rejected; leading/trailing whitespace -> accepted after trim
+    const internalSpace = 'sb_publishable_abc def';
+    const resF1 = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: internalSpace }, emptyFallback, opts);
+    expect(resF1.config).toBeNull();
+    expect(resF1.error).toMatch(/whitespace/i);
+    expect(resF1.error).not.toContain(internalSpace);
+
+    const trimmedKey = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: '  sb_publishable_clean  ' }, emptyFallback, opts);
+    expect(trimmedKey).toEqual({
+      config: { supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: 'sb_publishable_clean' },
+      error: null,
+    });
+
+    // (g) valid sb_publishable_ key and valid anon JWT -> accepted
+    const anonJwt = makeFakeJwt('{"alg":"HS256"}', '{"role":"anon"}');
+    expect(validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: anonJwt }, emptyFallback, opts)).toEqual({
+      config: { supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: anonJwt },
       error: null,
     });
   });

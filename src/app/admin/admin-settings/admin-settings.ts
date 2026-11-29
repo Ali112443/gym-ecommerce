@@ -33,6 +33,11 @@ export class AdminSettings implements OnInit {
     currency_code: ['', [Validators.required, Validators.pattern(/^[A-Z]{3}$/)]],
     shipping_fee: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
     free_shipping_threshold: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    min_order_total: [0, [Validators.required, Validators.min(0)]],
+    max_order_total: [100000, [Validators.required, Validators.min(1)]],
+    max_pending_orders_per_user: [3, [Validators.required, Validators.min(1), Validators.max(100)]],
+    max_orders_per_hour_per_user: [5, [Validators.required, Validators.min(1), Validators.max(100)]],
+    unpaid_order_expiry_minutes: [1440, [Validators.required, Validators.min(15), Validators.max(43200)]],
   });
   readonly areaForm = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.pattern(/^[a-z0-9_-]{1,64}$/)]],
@@ -41,6 +46,9 @@ export class AdminSettings implements OnInit {
   readonly couponForm = this.fb.nonNullable.group({
     code: ['', Validators.required], percent: [1, [Validators.required, Validators.min(1), Validators.max(100)]],
     active: [true], starts_at: [''], expires_at: [''],
+    min_subtotal: [0, [Validators.required, Validators.min(0)]],
+    max_uses: this.fb.control<number | null>(null, [Validators.min(1)]),
+    max_uses_per_user: [1, [Validators.required, Validators.min(1)]],
   });
 
   async ngOnInit() {
@@ -49,6 +57,8 @@ export class AdminSettings implements OnInit {
     catch (error) { this.message.set(error instanceof Error ? error.message : 'Could not load coupons'); }
     const config = this.settings.config();
     if (config) this.form.patchValue(config);
+    const limits = await this.settings.loadAdminLimits();
+    if (limits) this.form.patchValue(limits);
   }
 
   isPaymentEnabled(method: PaymentMethod) { return this.form.controls.payment_methods.value.includes(method); }
@@ -104,10 +114,11 @@ export class AdminSettings implements OnInit {
       code: value.code.trim().toUpperCase(),
       starts_at: value.starts_at ? new Date(value.starts_at).toISOString() : null,
       expires_at: value.expires_at ? new Date(value.expires_at).toISOString() : null,
+      max_uses: value.max_uses ? Number(value.max_uses) : null,
     };
     try {
       await this.settings.saveCoupon(coupon);
-      this.couponForm.reset({ code: '', percent: 1, active: true, starts_at: '', expires_at: '' });
+      this.couponForm.reset({ code: '', percent: 1, active: true, starts_at: '', expires_at: '', min_subtotal: 0, max_uses: null, max_uses_per_user: 1 });
     } catch (error) { this.message.set(error instanceof Error ? error.message : 'Could not save coupon'); }
     finally { this.couponSaving.set(false); }
   }

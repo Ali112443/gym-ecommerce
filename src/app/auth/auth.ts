@@ -31,7 +31,7 @@ export class Auth {
   readonly form = this.fb.nonNullable.group({
     name: [''],
     email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
   constructor() {
@@ -51,7 +51,7 @@ export class Auth {
       email.addValidators([Validators.required, Validators.email]);
     }
     if (mode === 'sign-in' || mode === 'sign-up' || mode === 'reset') {
-      password.addValidators([Validators.required, Validators.minLength(6)]);
+      password.addValidators([Validators.required, Validators.minLength(8)]);
     }
 
     name.updateValueAndValidity();

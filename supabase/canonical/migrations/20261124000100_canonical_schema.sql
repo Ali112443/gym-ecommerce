@@ -511,6 +511,10 @@ begin
 
   for item in select value from jsonb_array_elements(p_items) loop
     if jsonb_typeof(item) is distinct from 'object'
+       or jsonb_typeof(item->'product_id') not in ('number', 'string')
+       or jsonb_typeof(item->'quantity') not in ('number', 'string')
+       or jsonb_typeof(item->'size') is distinct from 'string'
+       or jsonb_typeof(item->'color') is distinct from 'string'
        or coalesce(item->>'product_id', '') !~ '^[1-9][0-9]{0,18}$'
        or coalesce(item->>'quantity', '') !~ '^[1-9][0-9]{0,2}$'
        or (item->>'quantity')::integer > 20

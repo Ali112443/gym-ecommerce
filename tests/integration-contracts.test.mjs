@@ -78,3 +78,16 @@ test('selectedAreaName returns human-readable name for a valid code and falls ba
 test('checkout error message maps delivery area RPC rejection to actionable text', () => {
   assert.match(checkoutErrorMessage({ message: 'Delivery area unavailable' }), /delivery area/i);
 });
+
+test('canonical SQL create_order enforces jsonb_typeof checks on cart line fields', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { resolve } = await import('node:path');
+  const sql = readFileSync(
+    resolve(process.cwd(), 'supabase/canonical/migrations/20261124000100_canonical_schema.sql'),
+    'utf8',
+  );
+  assert.match(sql, /jsonb_typeof\(item->'size'\)\s+is\s+distinct\s+from\s+'string'/i);
+  assert.match(sql, /jsonb_typeof\(item->'color'\)\s+is\s+distinct\s+from\s+'string'/i);
+  assert.match(sql, /jsonb_typeof\(item->'product_id'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
+  assert.match(sql, /jsonb_typeof\(item->'quantity'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
+});

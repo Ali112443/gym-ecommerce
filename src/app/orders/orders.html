@@ -69,8 +69,8 @@
       <select aria-label="Filter payment status" [value]="paymentFilter()" (change)="paymentFilter.set($any($event.target).value); reloadOrders()">
         <option value="">All payment statuses</option>
         <option value="pending">Pending</option>
-        <option value="manually_confirmed">Manually confirmed</option>
-        <option value="unpaid">Unpaid</option>
+        <option value="confirmed">Confirmed</option>
+        <option value="failed">Failed</option>
       </select>
       <button class="btn-secondary" type="button" (click)="reloadOrders()">SEARCH</button>
     </div>
@@ -150,8 +150,8 @@
           }
           @if (auth.isAdmin()) {
             <div class="admin-order-actions">
-              @if (order.paymentStatus === 'pending' || (order.paymentMethod === 'cash_on_delivery' && order.paymentStatus === 'unpaid')) {
-                <button type="button" [disabled]="!!actionBusy()" (click)="updateOrder(order.id, { payment_status: 'manually_confirmed' })">MARK PAYMENT RECEIVED</button>
+              @if (order.paymentStatus === 'pending' || order.paymentStatus === 'failed') {
+                <button type="button" [disabled]="!!actionBusy()" (click)="updateOrder(order.id, { payment_status: 'confirmed' })">MARK PAYMENT RECEIVED</button>
               }
               @if (order.status === 'Processing') {
                 <button type="button" [disabled]="!!actionBusy() || !canMarkShipped(order)" (click)="updateOrder(order.id, { status: 'Shipped' })">MARK SHIPPED</button>

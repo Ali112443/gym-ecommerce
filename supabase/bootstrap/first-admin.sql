@@ -6,10 +6,10 @@
 
 do $bootstrap$
 declare
-  v_admin_email text := 'REPLACE_WITH_VERIFIED_ADMIN_EMAIL';
+  v_admin_email text := 'emaraaali5@gmail.com'; 
   v_user_id uuid;
 begin
-  if v_admin_email = 'REPLACE_WITH_VERIFIED_ADMIN_EMAIL'
+  if v_admin_email = 'REPLACE_WITH_ADMIN_EMAIL'
      or length(trim(v_admin_email)) = 0 then
     raise exception 'Replace the admin email sentinel before running this script';
   end if;

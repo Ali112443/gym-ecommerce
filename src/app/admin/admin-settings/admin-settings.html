@@ -116,6 +116,31 @@
           <input type="number" min="0" step="0.01" formControlName="free_shipping_threshold" />
           <small class="field-help">Orders with a subtotal at or above this amount receive free shipping.</small>
         </label>
+        <label>
+          Minimum order total
+          <input type="number" min="0" step="0.01" formControlName="min_order_total" />
+          <small class="field-help">Lowest allowed order total enforced at checkout.</small>
+        </label>
+        <label>
+          Maximum order total
+          <input type="number" min="1" step="0.01" formControlName="max_order_total" />
+          <small class="field-help">Highest allowed order total enforced at checkout.</small>
+        </label>
+        <label>
+          Max pending orders per user
+          <input type="number" min="1" max="100" formControlName="max_pending_orders_per_user" />
+          <small class="field-help">Caps unpaid/pending orders a single customer can hold at once.</small>
+        </label>
+        <label>
+          Max orders per hour per user
+          <input type="number" min="1" max="100" formControlName="max_orders_per_hour_per_user" />
+          <small class="field-help">Hourly order rate limit per customer.</small>
+        </label>
+        <label>
+          Unpaid order expiry (minutes)
+          <input type="number" min="15" max="43200" formControlName="unpaid_order_expiry_minutes" />
+          <small class="field-help">Auto-cancels unpaid InstaPay/Vodafone Cash orders and restores stock.</small>
+        </label>
       </div>
     </section>
 
@@ -193,6 +218,19 @@
       <label>
         Expires at (optional)
         <input type="datetime-local" formControlName="expires_at" />
+      </label>
+      <label>
+        Minimum subtotal
+        <input type="number" min="0" step="0.01" formControlName="min_subtotal" />
+        <small class="field-help">Minimum cart subtotal required before discount.</small>
+      </label>
+      <label>
+        Global max uses (optional)
+        <input type="number" min="1" formControlName="max_uses" placeholder="Unlimited" />
+      </label>
+      <label>
+        Max uses per user
+        <input type="number" min="1" formControlName="max_uses_per_user" />
       </label>
       <label class="check">
         <input type="checkbox" formControlName="active" />

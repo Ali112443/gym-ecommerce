@@ -68,14 +68,41 @@ private router = inject(Router);
     }
   }
 
+  private friendlyAuthError(error: { message?: string; status?: number } | null | undefined, mode: 'sign-in' | 'sign-up' | 'reset'): string {
+    const msg = (error?.message ?? '').toLowerCase();
+    if (error?.status === 429 || msg.includes('rate limit') || msg.includes('too many requests')) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    if (mode === 'sign-in') {
+      if (msg.includes('invalid login credentials') || msg.includes('email not confirmed') || msg.includes('user not found')) {
+        return 'Invalid email or password, or your email is not confirmed yet.';
+      }
+      return 'Unable to sign in right now. Please try again.';
+    }
+    if (mode === 'sign-up') {
+      if (msg.includes('already registered') || msg.includes('already exists')) {
+        return 'Unable to create an account with this email. Try signing in or resetting your password.';
+      }
+      if (msg.includes('password')) {
+        return error?.message || 'Password does not meet security requirements.';
+      }
+      return 'Unable to create your account right now. Please try again.';
+    }
+    if (msg.includes('password')) {
+      return error?.message || 'Password does not meet security requirements.';
+    }
+    return 'Unable to process your request right now. Please try again.';
+  }
+
   /** بترجّع رسالة الخطأ لو فشل، أو null لو نجح */
   async signUp(name: string, email: string, password: string): Promise<AuthResult> {
     try {
       const { data, error } = await this.supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { name } },
-    });
+        email,
+        password,
+        options: { data: { name } },
+      });
+      if (error) return { kind: 'error', message: this.friendlyAuthError(error, 'sign-up') };
       const result = signupResult(data, error);
       if (result.kind === 'authenticated' && data?.user) {
         await this.applyUser(data.user);
@@ -85,15 +112,15 @@ private router = inject(Router);
         }
       }
       return result;
-    } catch (error) {
-      return { kind: 'error', message: error instanceof Error ? error.message : 'Could not create your account.' };
+    } catch {
+      return { kind: 'error', message: 'Could not create your account. Please try again.' };
     }
   }
 
   async signIn(email: string, password: string): Promise<AuthResult> {
     try {
       const { data, error } = await this.supabase.auth.signInWithPassword({ email, password });
-      if (error) return { kind: 'error', message: error.message };
+      if (error) return { kind: 'error', message: this.friendlyAuthError(error, 'sign-in') };
       if (!data.user || !data.session) return { kind: 'error', message: 'Sign-in did not return an authenticated session.' };
       await this.applyUser(data.user);
       if (this.profileError()) {
@@ -102,8 +129,8 @@ private router = inject(Router);
         return { kind: 'error', message };
       }
       return { kind: 'authenticated' };
-    } catch (error) {
-      return { kind: 'error', message: error instanceof Error ? error.message : 'Could not sign in.' };
+    } catch {
+      return { kind: 'error', message: 'Could not sign in. Please try again.' };
     }
   }
 
@@ -111,18 +138,21 @@ private router = inject(Router);
     try {
       const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
       const { error } = await this.supabase.auth.resetPasswordForEmail(email, redirectTo ? { redirectTo } : undefined);
-      return error ? error.message : null;
-    } catch (error) {
-      return error instanceof Error ? error.message : 'Could not send password reset email.';
+      if (error && (error.status === 429 || error.message.toLowerCase().includes('rate limit'))) {
+        return this.friendlyAuthError(error, 'reset');
+      }
+      return null;
+    } catch {
+      return null;
     }
   }
 
   async updatePassword(newPassword: string): Promise<string | null> {
     try {
       const { error } = await this.supabase.auth.updateUser({ password: newPassword });
-      return error ? error.message : null;
-    } catch (error) {
-      return error instanceof Error ? error.message : 'Could not update password.';
+      return error ? this.friendlyAuthError(error, 'reset') : null;
+    } catch {
+      return 'Could not update password. Please try again.';
     }
   }
 

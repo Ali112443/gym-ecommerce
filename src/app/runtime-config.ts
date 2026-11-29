@@ -14,21 +14,39 @@ function isConfiguredValue(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && !value.trim().startsWith(PLACEHOLDER_PREFIX);
 }
 
-export function isForbiddenSecretKey(key: string): boolean {
+function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
+  try {
+    const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+    const parsed: unknown = JSON.parse(atob(padded));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function classifyKey(key: string): 'ok' | 'whitespace' | 'forbidden_secret' | 'malformed_jwt' {
   const trimmed = key.trim();
-  if (trimmed.startsWith('sb_secret_')) return true;
-  if (trimmed.startsWith('eyJ')) {
-    try {
-      const parts = trimmed.split('.');
-      if (parts.length === 3) {
-        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-        if (payload?.role === 'service_role') return true;
-      }
-    } catch {
-      // Ignore malformed JWT-like strings
+  if (!trimmed || /\s/.test(trimmed)) return 'whitespace';
+  if (trimmed.toLowerCase().startsWith('sb_secret_')) return 'forbidden_secret';
+
+  const parts = trimmed.split('.');
+  const looksLikeJwt = parts.length === 3 || trimmed.toLowerCase().startsWith('ey');
+  if (looksLikeJwt) {
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return 'malformed_jwt';
+    const payload = decodeBase64UrlJson(parts[1]);
+    if (!payload) return 'malformed_jwt';
+    if (String(payload['role'] ?? '').trim().toLowerCase() === 'service_role') {
+      return 'forbidden_secret';
     }
   }
-  return false;
+  return 'ok';
+}
+
+export function isForbiddenSecretKey(key: string): boolean {
+  return classifyKey(key) === 'forbidden_secret';
 }
 
 function isValidSupabaseUrl(url: string, requireHttps: boolean): boolean {
@@ -49,7 +67,6 @@ export function validateRuntimeConfig(
   fallback: RuntimeConfig,
   options: { requireConfig?: boolean; requireHttps?: boolean } = {},
 ): { config: RuntimeConfig | null; error: string | null } {
-  const requireConfig = options.requireConfig ?? false;
   const requireHttps = options.requireHttps ?? false;
   const candidate = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
 
@@ -67,15 +84,28 @@ export function validateRuntimeConfig(
 
   if (!url || !key) {
     return {
-      config: requireConfig ? null : null,
+      config: null,
       error: 'Store runtime configuration is missing. Provide /config/store.config.json with supabaseUrl and supabasePublishableKey.',
     };
   }
 
-  if (isForbiddenSecretKey(key)) {
+  const keyStatus = classifyKey(key);
+  if (keyStatus === 'whitespace') {
+    return {
+      config: null,
+      error: 'Invalid supabasePublishableKey in configuration: key must not contain whitespace.',
+    };
+  }
+  if (keyStatus === 'forbidden_secret') {
     return {
       config: null,
       error: 'Forbidden privileged key detected in frontend configuration. Use only a public/publishable key.',
+    };
+  }
+  if (keyStatus === 'malformed_jwt') {
+    return {
+      config: null,
+      error: 'Invalid supabasePublishableKey in configuration: malformed JWT token.',
     };
   }
 

@@ -19,8 +19,8 @@ export function orderProgressIndex(status) {
 }
 
 export function canShipOrder(paymentMethod, paymentStatus) {
-  if (paymentMethod === 'cash_on_delivery') return paymentStatus === 'unpaid' || paymentStatus === 'manually_confirmed';
-  return (paymentMethod === 'instapay' || paymentMethod === 'vodafone_cash') && paymentStatus === 'manually_confirmed';
+  if (paymentMethod === 'cash_on_delivery') return paymentStatus === 'pending' || paymentStatus === 'confirmed';
+  return (paymentMethod === 'instapay' || paymentMethod === 'vodafone_cash') && paymentStatus === 'confirmed';
 }
 
 export function canCancelAndRestoreStock(status) {

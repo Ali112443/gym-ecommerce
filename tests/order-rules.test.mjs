@@ -38,11 +38,14 @@ test('order progress follows current server status', () => {
   assert.equal(orderProgressIndex('Cancelled'), -1);
 });
 
-test('manual transfers require manual confirmation before shipment; COD remains unpaid', () => {
+test('manual transfers require confirmation before shipment; COD allows pending or confirmed', () => {
   assert.equal(canShipOrder('instapay', 'pending'), false);
+  assert.equal(canShipOrder('instapay', 'failed'), false);
   assert.equal(canShipOrder('vodafone_cash', 'pending'), false);
-  assert.equal(canShipOrder('instapay', 'manually_confirmed'), true);
-  assert.equal(canShipOrder('cash_on_delivery', 'unpaid'), true);
+  assert.equal(canShipOrder('instapay', 'confirmed'), true);
+  assert.equal(canShipOrder('cash_on_delivery', 'pending'), true);
+  assert.equal(canShipOrder('cash_on_delivery', 'confirmed'), true);
+  assert.equal(canShipOrder('cash_on_delivery', 'failed'), false);
   assert.equal(canShipOrder(null, null), false);
 });
 

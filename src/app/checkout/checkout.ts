@@ -141,7 +141,7 @@ export class Checkout implements OnInit {
       .join('\n');
   }
 
-  paymentStatusLabel(method: PaymentMethod) { return method === 'cash_on_delivery' ? 'unpaid, due on delivery' : 'pending manual confirmation'; }
+  paymentStatusLabel(method: PaymentMethod) { return method === 'cash_on_delivery' ? 'pending, due on delivery' : 'pending manual confirmation'; }
   /** Returns the human-readable area name for a given code, falling back to the code itself. */
   selectedAreaName(code: string): string {
     return this.storeConfig.areas().find((a) => a.code === code)?.name ?? code;
@@ -161,8 +161,8 @@ export class Checkout implements OnInit {
   estimatedTotal() { return this.store.subtotal() + (this.estimatedShipping() ?? 0); }
   orderPaymentStatus() {
     const status = this.store.orders().find((order) => order.id === this.orderId())?.paymentStatus;
-    if (status === 'manually_confirmed') return 'manually confirmed by the store';
-    if (status === 'unpaid') return 'unpaid, due on delivery';
-    return 'pending manual confirmation';
+    if (status === 'confirmed') return 'confirmed by the store';
+    if (status === 'failed') return 'failed / cancelled';
+    return 'pending confirmation';
   }
 }

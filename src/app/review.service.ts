@@ -4,7 +4,6 @@ import { SupabaseService } from './supabase.service';
 export interface DbProductReview {
   id: number;
   productId: number;
-  userId: string;
   displayName: string;
   rating: number;
   comment: string;
@@ -43,7 +42,7 @@ export class ReviewService {
     try {
       const { data, error } = await this.supabase
         .from('product_reviews')
-        .select('id,product_id,user_id,display_name,rating,comment,created_at')
+        .select('id,product_id,display_name,rating,comment,created_at')
         .eq('product_id', productId)
         .order('created_at', { ascending: false })
         .limit(50);
@@ -60,7 +59,6 @@ export class ReviewService {
         (data ?? []).map((row) => ({
           id: Number(row.id),
           productId: Number(row.product_id),
-          userId: String(row.user_id),
           displayName: String(row.display_name || 'Customer'),
           rating: Number(row.rating),
           comment: String(row.comment ?? ''),

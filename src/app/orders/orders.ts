@@ -50,9 +50,9 @@ export class Orders implements OnInit {
   canMarkShipped(order: import('../store.service').Order) { return canShipOrder(order.paymentMethod, order.paymentStatus); }
   canCancel(order: import('../store.service').Order) { return canCancelAndRestoreStock(order.status); }
   paymentLabel(status: string | null) {
-    return status === 'manually_confirmed' ? 'Manually confirmed'
-      : status === 'pending' ? 'Pending manual confirmation'
-      : status === 'unpaid' ? 'Unpaid (due on delivery)' : 'Legacy payment status unknown';
+    return status === 'confirmed' ? 'Payment confirmed'
+      : status === 'pending' ? 'Pending confirmation'
+      : status === 'failed' ? 'Payment failed' : 'Legacy payment status unknown';
   }
   paymentMethodLabel(method: string | null) {
     return method === 'instapay' ? 'InstaPay'
@@ -79,7 +79,7 @@ export class Orders implements OnInit {
   async updateOrder(id: string, change: { status?: string; payment_status?: string }) {
     if (this.actionBusy()) return;
     if (change.status === 'Cancelled' && !confirm('Cancel this order and restore its reserved stock?')) return;
-    if (change.payment_status === 'manually_confirmed' && !confirm('Confirm that the store has received this payment? This is a manual confirmation.')) return;
+    if (change.payment_status === 'confirmed' && !confirm('Confirm that the store has received this payment? This is a manual confirmation.')) return;
     this.actionBusy.set(id); this.actionError.set('');
     try { await this.store.updateOrder(id, change); await this.reloadOrders(); if (this.auth.isAdmin()) await this.store.loadAdminDashboard(this.store.adminDashboard()?.low_stock_threshold ?? null); }
     catch (error) { this.actionError.set(error instanceof Error ? error.message : 'Order update failed'); }
