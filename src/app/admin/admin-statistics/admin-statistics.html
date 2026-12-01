@@ -1,0 +1,262 @@
+<section class="container stats-page">
+  <header class="stats-head">
+    <div>
+      <span class="eyebrow">ADMIN ANALYTICS · AFRICA/CAIRO</span>
+      <h1>STORE <span>STATISTICS</span></h1>
+    </div>
+    <nav class="admin-subnav" aria-label="Admin sections">
+      <a routerLink="/admin" class="btn-subnav">Products &amp; Stock</a>
+      <a routerLink="/admin/settings" class="btn-subnav">Store Settings</a>
+    </nav>
+  </header>
+
+  <section class="controls-card" aria-label="Date range controls">
+    <div class="preset-group" role="group" aria-label="Date range presets">
+      @for (item of presets; track item.value) {
+        <button
+          type="button"
+          class="preset-btn"
+          [class.is-active]="preset() === item.value"
+          [disabled]="loading()"
+          (click)="selectPreset(item.value)"
+        >
+          {{ item.label }}
+        </button>
+      }
+    </div>
+
+    @if (preset() === 'custom') {
+      <div class="custom-range-row">
+        <label>
+          <span>From (Cairo date)</span>
+          <input
+            type="date"
+            [value]="customFrom()"
+            (input)="customFrom.set($any($event.target).value)"
+          />
+        </label>
+        <label>
+          <span>To (Cairo date, inclusive)</span>
+          <input
+            type="date"
+            [value]="customTo()"
+            (input)="customTo.set($any($event.target).value)"
+          />
+        </label>
+        <button type="button" class="btn-apply" [disabled]="loading()" (click)="applyCustomRange()">
+          {{ loading() ? 'Loading…' : 'Apply range' }}
+        </button>
+      </div>
+    }
+
+    <div class="definitions-note">
+      <p>
+        <strong>Definitions:</strong>
+        <code>revenue = sum(orders.total) where status &lt;&gt; 'Cancelled'</code>
+        (note: <code>orders.total</code> includes shipping);
+        <code>delivered_revenue = status = 'Delivered' only</code>.
+        All date boundaries and daily buckets use <strong>Africa/Cairo</strong>.
+      </p>
+    </div>
+  </section>
+
+  @if (error()) {
+    <div class="state-banner is-error" role="alert">
+      <span>{{ error() }}</span>
+      <button type="button" class="btn-subnav" (click)="loadStatistics()">Retry</button>
+    </div>
+  }
+
+  @if (loading() && !stats()) {
+    <div class="state-banner" role="status">Loading statistics…</div>
+  }
+
+  @if (stats(); as data) {
+    <section class="kpi-grid" [class.is-loading]="loading()" aria-label="Key performance indicators">
+      @for (card of kpiCards(); track card.key) {
+        <article class="kpi-card">
+          <span class="kpi-label">{{ card.label }}</span>
+          <strong class="kpi-value">{{ card.currentFormatted }}</strong>
+          <div class="kpi-delta-row">
+            <span
+              class="delta-pill"
+              [class.is-positive]="card.tone === 'positive'"
+              [class.is-negative]="card.tone === 'negative'"
+            >
+              {{ card.diffFormatted }} ({{ card.pctFormatted }})
+            </span>
+          </div>
+          <small class="kpi-prev">Previous: {{ card.previousFormatted }}</small>
+        </article>
+      }
+    </section>
+
+    <section class="panel-card" aria-label="Daily sales comparison">
+      <div class="panel-head">
+        <div>
+          <h2>Daily sales (current vs previous)</h2>
+          <p class="panel-sub">Zero-filled Cairo calendar days ({{ chartBars().length }} days)</p>
+        </div>
+        <div class="chart-legend">
+          <span><i class="swatch is-current"></i> Current period</span>
+          <span><i class="swatch is-previous"></i> Previous period</span>
+        </div>
+      </div>
+
+      @if (chartMaxRevenue() === 0) {
+        <p class="empty-state">No non-cancelled revenue recorded in either period.</p>
+      } @else {
+        <div class="chart-scroll">
+          <svg
+            class="sales-svg"
+            [attr.viewBox]="'0 0 ' + (chartBars().length * 22 + 24) + ' 190'"
+            preserveAspectRatio="none"
+            role="img"
+            aria-label="Daily revenue bar chart comparing current and previous period"
+          >
+            <line x1="0" y1="165" [attr.x2]="chartBars().length * 22 + 24" y2="165" class="axis-line" />
+            @for (bar of chartBars(); track bar.day) {
+              <g [attr.transform]="'translate(' + (12 + bar.index * 22) + ', 0)'">
+                <rect
+                  x="0"
+                  [attr.y]="165 - (bar.previousHeightPct * 1.45)"
+                  width="8"
+                  [attr.height]="bar.previousHeightPct * 1.45"
+                  rx="2"
+                  class="bar-prev"
+                >
+                  <title>Previous ({{ bar.prevDay }}): {{ formatMoney(bar.previousRevenue) }} · {{ bar.previousOrders }} orders</title>
+                </rect>
+                <rect
+                  x="9"
+                  [attr.y]="165 - (bar.currentHeightPct * 1.45)"
+                  width="8"
+                  [attr.height]="bar.currentHeightPct * 1.45"
+                  rx="2"
+                  class="bar-cur"
+                >
+                  <title>Current ({{ bar.day }}): {{ formatMoney(bar.currentRevenue) }} · {{ bar.currentOrders }} orders</title>
+                </rect>
+              </g>
+            }
+          </svg>
+        </div>
+        <div class="chart-axis-labels">
+          <span>{{ chartBars()[0]?.day }}</span>
+          <span>Peak: {{ formatMoney(chartMaxRevenue()) }}</span>
+          <span>{{ chartBars()[chartBars().length - 1]?.day }}</span>
+        </div>
+      }
+    </section>
+
+    <div class="two-col-grid">
+      <section class="panel-card" aria-label="Top products">
+        <div class="panel-head">
+          <div>
+            <h2>Top products</h2>
+            <p class="panel-sub">Top 10 by line revenue (non-cancelled orders)</p>
+          </div>
+        </div>
+
+        @if (data.current.top_products.length === 0) {
+          <p class="empty-state">No product units sold in this date range.</p>
+        } @else {
+          <div class="table-wrap">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th class="num">Units</th>
+                  <th class="num">Line revenue</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (prod of data.current.top_products; track prod.product_id) {
+                  <tr>
+                    <td>
+                      <strong>{{ prod.name }}</strong>
+                      <small class="muted-id">#{{ prod.product_id }}</small>
+                    </td>
+                    <td class="num">{{ formatCount(prod.units) }}</td>
+                    <td class="num">{{ formatMoney(prod.revenue) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="panel-card" aria-label="Orders by status">
+        <div class="panel-head">
+          <div>
+            <h2>Orders by status</h2>
+            <p class="panel-sub">Current vs previous period breakdown</p>
+          </div>
+        </div>
+
+        <div class="status-list">
+          @for (row of statusRows(); track row.status) {
+            <div class="status-item">
+              <div class="status-meta">
+                <strong>{{ row.status }}</strong>
+                <span>{{ formatCount(row.current) }} <small>(prev: {{ formatCount(row.previous) }})</small></span>
+              </div>
+              <div class="status-track">
+                <div
+                  class="status-fill"
+                  [class.is-cancelled]="row.status === 'Cancelled'"
+                  [style.width.%]="row.sharePct"
+                ></div>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+    </div>
+
+    <section class="panel-card" aria-label="Low stock variants">
+      <div class="panel-head">
+        <div>
+          <h2>Low-stock variants</h2>
+          <p class="panel-sub">Active variants at or below threshold (max 20)</p>
+        </div>
+        <a routerLink="/admin" class="btn-subnav">Manage inventory</a>
+      </div>
+
+      @if (data.low_stock.length === 0) {
+        <p class="empty-state">All active variants are above their low-stock threshold.</p>
+      } @else {
+        <div class="table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Product &amp; variant</th>
+                <th class="num">Stock left</th>
+                <th class="num">Threshold</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of data.low_stock; track item.id) {
+                <tr>
+                  <td>
+                    <strong>{{ item.product_name }}</strong>
+                    <small class="muted-id">{{ item.color }} / {{ item.size }}</small>
+                  </td>
+                  <td class="num">{{ item.stock }}</td>
+                  <td class="num">{{ item.threshold ?? 5 }}</td>
+                  <td>
+                    <span class="stock-pill" [class.is-out]="item.stock === 0">
+                      {{ item.stock === 0 ? 'Out of stock' : 'Low stock' }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</section>

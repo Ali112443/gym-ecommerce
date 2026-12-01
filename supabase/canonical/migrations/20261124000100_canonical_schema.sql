@@ -125,7 +125,8 @@ create table public.product_variants (
   product_id bigint not null references public.products(id) on delete restrict,
   size text not null check (length(trim(size)) between 1 and 40),
   color text not null check (length(trim(color)) between 1 and 60),
-  stock integer not null default 0 check (stock >= 0),
+  stock integer not null default 0 constraint product_variants_stock_nonnegative check (stock >= 0),
+  low_stock_threshold integer constraint product_variants_low_stock_threshold_check check (low_stock_threshold is null or (low_stock_threshold >= 0 and low_stock_threshold <= 10000)),
   active boolean not null default true,
   available boolean generated always as (active and stock > 0) stored,
   created_at timestamptz not null default now(),
@@ -449,33 +450,35 @@ create or replace function public.create_order(
 ) returns public.orders language plpgsql security definer set search_path = ''
 as $function$
 declare
-  u uuid := auth.uid();
-  item jsonb;
-  p public.products%rowtype;
-  v public.product_variants%rowtype;
-  cfg public.spider_store_settings%rowtype;
-  o public.orders%rowtype;
-  pid bigint;
-  qty integer;
-  sz text;
-  clr text;
-  pct integer := 0;
-  sub numeric(12,2) := 0;
-  disc numeric(12,2) := 0;
-  ship numeric(12,2);
-  total numeric(12,2);
-  lines jsonb := '[]'::jsonb;
-  area_fee numeric(12,2);
-  area_code text;
-  area_name text;
-  pay_state text;
-  coupon_code text;
+  v_user_id uuid := auth.uid();
+  v_item jsonb;
+  v_product public.products%rowtype;
+  v_variant public.product_variants%rowtype;
+  v_cfg public.spider_store_settings%rowtype;
+  v_order public.orders%rowtype;
+  v_pid bigint;
+  v_vid bigint;
+  v_qty integer;
+  v_size text;
+  v_color text;
+  v_pct integer := 0;
+  v_subtotal numeric(12,2) := 0;
+  v_discount numeric(12,2) := 0;
+  v_shipping_fee numeric(12,2);
+  v_total numeric(12,2);
+  v_lines jsonb := '[]'::jsonb;
+  v_area_fee numeric(12,2);
+  v_area_code text;
+  v_area_name text;
+  v_pay_state text;
+  v_coupon_code text;
+  v_rows_updated integer;
 begin
-  if u is null then raise exception 'Authentication required' using errcode = '28000'; end if;
+  if v_user_id is null then raise exception 'Authentication required' using errcode = '28000'; end if;
   if p_idempotency_key is null then raise exception 'Idempotency key required'; end if;
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(u::text || ':' || p_idempotency_key::text, 0));
-  select * into o from public.orders where user_id = u and idempotency_key = p_idempotency_key;
-  if found then return o; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_user_id::text || ':' || p_idempotency_key::text, 0));
+  select * into v_order from public.orders o where o.user_id = v_user_id and o.idempotency_key = p_idempotency_key;
+  if found then return v_order; end if;
 
   if p_items is null or jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 50 or octet_length(p_items::text) > 20000 then
     raise exception 'Cart must contain 1 to 50 reasonably sized lines';
@@ -497,29 +500,29 @@ begin
     raise exception 'Unsupported payment method';
   end if;
 
-  select * into cfg from public.spider_store_settings where id = 1 for share;
-  if not found or trim(cfg.store_name) = '' or cfg.currency_code = '' or cfg.shipping_fee is null or cfg.free_shipping_threshold is null then
+  select * into v_cfg from public.spider_store_settings s where s.id = 1 for share;
+  if not found or trim(v_cfg.store_name) = '' or v_cfg.currency_code = '' or v_cfg.shipping_fee is null or v_cfg.free_shipping_threshold is null then
     raise exception 'Store settings are incomplete';
   end if;
-  if not (p_payment_method = any(cfg.payment_methods)) then raise exception 'Payment method not enabled'; end if;
-  if p_payment_method = 'instapay' and trim(cfg.instapay_details) = '' then raise exception 'InstaPay details not configured'; end if;
-  if p_payment_method = 'vodafone_cash' and trim(cfg.vodafone_cash_details) = '' then raise exception 'Vodafone Cash details not configured'; end if;
+  if not (p_payment_method = any(v_cfg.payment_methods)) then raise exception 'Payment method not enabled'; end if;
+  if p_payment_method = 'instapay' and trim(v_cfg.instapay_details) = '' then raise exception 'InstaPay details not configured'; end if;
+  if p_payment_method = 'vodafone_cash' and trim(v_cfg.vodafone_cash_details) = '' then raise exception 'Vodafone Cash details not configured'; end if;
 
-  area_code := p_shipping->>'governorate';
-  select name, delivery_fee into area_name, area_fee from public.spider_store_shipping_areas where code = area_code and active for share;
+  v_area_code := p_shipping->>'governorate';
+  select a.name, a.delivery_fee into v_area_name, v_area_fee from public.spider_store_shipping_areas a where a.code = v_area_code and a.active for share;
   if not found then raise exception 'Delivery area unavailable'; end if;
 
-  for item in select value from jsonb_array_elements(p_items) loop
-    if jsonb_typeof(item) is distinct from 'object'
-       or jsonb_typeof(item->'product_id') not in ('number', 'string')
-       or jsonb_typeof(item->'quantity') not in ('number', 'string')
-       or jsonb_typeof(item->'size') is distinct from 'string'
-       or jsonb_typeof(item->'color') is distinct from 'string'
-       or coalesce(item->>'product_id', '') !~ '^[1-9][0-9]{0,18}$'
-       or coalesce(item->>'quantity', '') !~ '^[1-9][0-9]{0,2}$'
-       or (item->>'quantity')::integer > 20
-       or length(trim(coalesce(item->>'size', ''))) = 0 or length(item->>'size') > 40
-       or length(trim(coalesce(item->>'color', ''))) = 0 or length(item->>'color') > 60 then
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    if jsonb_typeof(v_item) is distinct from 'object'
+       or jsonb_typeof(v_item->'product_id') not in ('number', 'string')
+       or jsonb_typeof(v_item->'quantity') not in ('number', 'string')
+       or jsonb_typeof(v_item->'size') is distinct from 'string'
+       or jsonb_typeof(v_item->'color') is distinct from 'string'
+       or coalesce(v_item->>'product_id', '') !~ '^[1-9][0-9]{0,18}$'
+       or coalesce(v_item->>'quantity', '') !~ '^[1-9][0-9]{0,2}$'
+       or (v_item->>'quantity')::integer > 20
+       or length(trim(coalesce(v_item->>'size', ''))) = 0 or length(v_item->>'size') > 40
+       or length(trim(coalesce(v_item->>'color', ''))) = 0 or length(v_item->>'color') > 60 then
       raise exception 'Invalid cart line';
     end if;
   end loop;
@@ -531,34 +534,35 @@ begin
     raise exception 'Combined variant quantity exceeds 20';
   end if;
 
-  for pid in select distinct (value->>'product_id')::bigint from jsonb_array_elements(p_items) l(value) order by 1 loop
-    select * into p from public.products where id = pid for update;
-    if not found or p.price <= 0 or not p.active then raise exception 'Product unavailable'; end if;
+  -- FOR SHARE keeps product price/active/options stable without serializing concurrent orders for different variants.
+  for v_pid in select distinct (value->>'product_id')::bigint from jsonb_array_elements(p_items) l(value) order by 1 loop
+    select * into v_product from public.products prod where prod.id = v_pid for share;
+    if not found or v_product.price <= 0 or not v_product.active then raise exception 'Product unavailable'; end if;
   end loop;
-  for pid in
+  for v_vid in
     select distinct pv.id
     from jsonb_array_elements(p_items) l(value)
     join public.product_variants pv
       on pv.product_id = (value->>'product_id')::bigint and pv.size = value->>'size' and pv.color = value->>'color' and pv.active
     order by pv.id
   loop
-    perform 1 from public.product_variants where id = pid for update;
+    perform 1 from public.product_variants pv where pv.id = v_vid for update;
   end loop;
 
   if length(coalesce(p_coupon_code, '')) > 64 or (nullif(trim(coalesce(p_coupon_code, '')), '') is not null and trim(p_coupon_code) !~* '^[A-Z0-9_-]{1,64}$') then
     raise exception 'Coupon code format is invalid';
   end if;
-  coupon_code := nullif(upper(trim(coalesce(p_coupon_code, ''))), '');
-  if coupon_code is not null then
-    select c.percent into pct from public.spider_store_coupons c
-    where c.code = coupon_code and c.active
+  v_coupon_code := nullif(upper(trim(coalesce(p_coupon_code, ''))), '');
+  if v_coupon_code is not null then
+    select c.percent into v_pct from public.spider_store_coupons c
+    where c.code = v_coupon_code and c.active
       and (c.starts_at is null or c.starts_at <= now())
       and (c.expires_at is null or c.expires_at > now())
     for share;
     if not found then raise exception 'Coupon invalid or expired'; end if;
   end if;
 
-  for item in
+  for v_item in
     select jsonb_build_object(
       'product_id', (value->>'product_id')::bigint,
       'quantity', sum((value->>'quantity')::integer)::integer,
@@ -569,54 +573,56 @@ begin
     group by (value->>'product_id')::bigint, value->>'size', value->>'color'
     order by (value->>'product_id')::bigint, value->>'size', value->>'color'
   loop
-    pid := (item->>'product_id')::bigint;
-    qty := (item->>'quantity')::integer;
-    sz := item->>'size';
-    clr := item->>'color';
-    select * into p from public.products where id = pid;
-    if not (sz = any(p.sizes)) or not (clr = any(p.colors)) then raise exception 'Product variant unavailable'; end if;
-    select * into v from public.product_variants where product_id = pid and size = sz and color = clr and active for update;
+    v_pid := (v_item->>'product_id')::bigint;
+    v_qty := (v_item->>'quantity')::integer;
+    v_size := v_item->>'size';
+    v_color := v_item->>'color';
+    select * into v_product from public.products prod where prod.id = v_pid;
+    if not (v_size = any(v_product.sizes)) or not (v_color = any(v_product.colors)) then raise exception 'Product variant unavailable'; end if;
+    select * into v_variant from public.product_variants pv where pv.product_id = v_pid and pv.size = v_size and pv.color = v_color and pv.active for update;
     if not found then raise exception 'Variant unavailable'; end if;
-    update public.product_variants set stock = stock - qty, updated_at = now() where id = v.id and stock >= qty;
-    if not found then raise exception 'Insufficient variant stock'; end if;
-    sub := sub + p.price * qty;
-    lines := lines || jsonb_build_array(jsonb_build_object(
-      'product_id', p.id, 'variant_id', v.id,
+    update public.product_variants pv set stock = pv.stock - v_qty, updated_at = now() where pv.id = v_variant.id and pv.stock >= v_qty;
+    get diagnostics v_rows_updated = row_count;
+    if v_rows_updated = 0 then raise exception 'OUT_OF_STOCK:%', v_variant.id; end if;
+    v_subtotal := v_subtotal + v_product.price * v_qty;
+    v_lines := v_lines || jsonb_build_array(jsonb_build_object(
+      'product_id', v_product.id, 'variant_id', v_variant.id,
       'product', jsonb_build_object(
-        'id', p.id, 'name', p.name, 'category', p.category, 'price', p.price, 'old_price', p.old_price,
-        'rating', p.rating, 'reviews', p.reviews, 'image', p.image, 'badge', p.badge,
-        'description', p.description, 'colors', p.colors, 'sizes', p.sizes
+        'id', v_product.id, 'name', v_product.name, 'category', v_product.category, 'price', v_product.price, 'old_price', v_product.old_price,
+        'rating', v_product.rating, 'reviews', v_product.reviews, 'image', v_product.image, 'badge', v_product.badge,
+        'description', v_product.description, 'colors', v_product.colors, 'sizes', v_product.sizes
       ),
-      'product_name', p.name, 'unit_price', p.price, 'quantity', qty, 'size', sz, 'color', clr, 'image', p.image, 'line_total', p.price * qty
+      'product_name', v_product.name, 'unit_price', v_product.price, 'quantity', v_qty, 'size', v_size, 'color', v_color, 'image', v_product.image, 'line_total', v_product.price * v_qty
     ));
   end loop;
 
-  disc := round(sub * pct / 100.0, 2);
-  ship := case when sub >= cfg.free_shipping_threshold then 0 else coalesce(area_fee, cfg.shipping_fee) end;
-  total := sub - disc + ship;
-  pay_state := case when p_payment_method = 'cash_on_delivery' then 'unpaid' else 'pending' end;
+  v_discount := round(v_subtotal * v_pct / 100.0, 2);
+  v_shipping_fee := case when v_subtotal >= v_cfg.free_shipping_threshold then 0 else coalesce(v_area_fee, v_cfg.shipping_fee) end;
+  v_total := v_subtotal - v_discount + v_shipping_fee;
+  v_pay_state := case when p_payment_method = 'cash_on_delivery' then 'unpaid' else 'pending' end;
 
   insert into public.orders (
     user_id, total, status, shipping, lines, stock_deducted, idempotency_key,
     payment_method, payment_status, subtotal, discount_total, shipping_fee, coupon_code, payment_details, currency_code
   ) values (
-    u, total, 'Processing',
+    v_user_id, v_total, 'Processing',
     jsonb_build_object(
       'email', trim(p_shipping->>'email'), 'phone', trim(p_shipping->>'phone'),
       'firstName', trim(p_shipping->>'firstName'), 'lastName', trim(p_shipping->>'lastName'),
       'address', trim(p_shipping->>'address'), 'city', trim(p_shipping->>'city'),
-      'governorate', area_code, 'governorateName', area_name, 'notes', coalesce(p_shipping->>'notes', '')
+      'governorate', v_area_code, 'governorateName', v_area_name, 'notes', coalesce(p_shipping->>'notes', '')
     ),
-    lines, true, p_idempotency_key, p_payment_method, pay_state, sub, disc, ship, coupon_code,
-    case when p_payment_method = 'instapay' then cfg.instapay_details
-         when p_payment_method = 'vodafone_cash' then cfg.vodafone_cash_details else null end,
-    cfg.currency_code
-  ) returning * into o;
-  return o;
+    v_lines, true, p_idempotency_key, p_payment_method, v_pay_state, v_subtotal, v_discount, v_shipping_fee, v_coupon_code,
+    case when p_payment_method = 'instapay' then v_cfg.instapay_details
+         when p_payment_method = 'vodafone_cash' then v_cfg.vodafone_cash_details else null end,
+    v_cfg.currency_code
+  ) returning * into v_order;
+  return v_order;
 end;
 $function$;
 revoke all on function public.create_order(jsonb, jsonb, text, text, uuid) from public, anon, authenticated;
 grant execute on function public.create_order(jsonb, jsonb, text, text, uuid) to authenticated;
+-- Verification query: select n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), p.proacl from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'create_order';
 
 create or replace function public.cancel_own_order(p_order_id bigint)
 returns public.orders language plpgsql security definer set search_path = ''
@@ -658,5 +664,309 @@ end;
 $function$;
 revoke all on function public.spider_admin_dashboard(integer) from public, anon, authenticated;
 grant execute on function public.spider_admin_dashboard(integer) to authenticated;
+
+create index if not exists orders_status_created_at_idx
+  on public.orders (status, created_at desc);
+
+create or replace function public._spider_admin_statistics_period(
+  p_start timestamptz,
+  p_end timestamptz
+) returns jsonb language plpgsql stable security definer set search_path = ''
+as $function$
+declare
+  v_start_day date := (p_start at time zone 'Africa/Cairo')::date;
+  v_end_day date := ((p_end - interval '1 microsecond') at time zone 'Africa/Cairo')::date;
+  v_summary jsonb;
+  v_by_status jsonb;
+  v_top_products jsonb;
+  v_daily jsonb;
+begin
+  if not coalesce(public.is_admin(), false) then
+    raise exception 'Admin access required' using errcode = '42501';
+  end if;
+
+  select jsonb_build_object(
+    'revenue', coalesce(sum(o.total) filter (where o.status <> 'Cancelled'), 0),
+    'delivered_revenue', coalesce(sum(o.total) filter (where o.status = 'Delivered'), 0),
+    'order_count', count(*),
+    'avg_order_value', case
+      when count(*) filter (where o.status <> 'Cancelled') > 0
+      then round(coalesce(sum(o.total) filter (where o.status <> 'Cancelled'), 0) / (count(*) filter (where o.status <> 'Cancelled')), 2)
+      else 0
+    end,
+    'discount_total', coalesce(sum(coalesce(o.discount_total, 0)) filter (where o.status <> 'Cancelled'), 0),
+    'cancelled_count', count(*) filter (where o.status = 'Cancelled')
+  )
+  into v_summary
+  from public.orders o
+  where o.created_at >= p_start and o.created_at < p_end;
+
+  select jsonb_build_object(
+    'Processing', count(*) filter (where o.status = 'Processing'),
+    'Shipped', count(*) filter (where o.status = 'Shipped'),
+    'Delivered', count(*) filter (where o.status = 'Delivered'),
+    'Cancelled', count(*) filter (where o.status = 'Cancelled')
+  )
+  into v_by_status
+  from public.orders o
+  where o.created_at >= p_start and o.created_at < p_end;
+
+  with line_rows as (
+    select
+      case
+        when coalesce(l.value->>'product_id', l.value#>>'{product,id}', '') ~ '^[0-9]{1,18}$'
+        then coalesce(l.value->>'product_id', l.value#>>'{product,id}')::bigint
+        else null
+      end as product_id,
+      coalesce(
+        nullif(trim(l.value->>'product_name'), ''),
+        nullif(trim(l.value#>>'{product,name}'), ''),
+        'Product #' || coalesce(l.value->>'product_id', l.value#>>'{product,id}', '?')
+      ) as name,
+      case
+        when coalesce(l.value->>'quantity', '') ~ '^[0-9]{1,6}$'
+        then greatest(0, (l.value->>'quantity')::integer)
+        else 0
+      end as units,
+      case
+        when coalesce(l.value->>'line_total', '') ~ '^-?[0-9]+(\.[0-9]+)?$'
+        then (l.value->>'line_total')::numeric
+        else (
+          case
+            when coalesce(l.value->>'unit_price', l.value#>>'{product,price}', '') ~ '^-?[0-9]+(\.[0-9]+)?$'
+            then coalesce(l.value->>'unit_price', l.value#>>'{product,price}')::numeric
+            else 0
+          end
+        ) * (
+          case
+            when coalesce(l.value->>'quantity', '') ~ '^[0-9]{1,6}$'
+            then greatest(0, (l.value->>'quantity')::integer)
+            else 0
+          end
+        )
+      end as line_revenue
+    from public.orders o
+    cross join lateral jsonb_array_elements(o.lines) l(value)
+    where o.created_at >= p_start
+      and o.created_at < p_end
+      and o.status <> 'Cancelled'
+      and jsonb_typeof(o.lines) = 'array'
+  ),
+  units_total as (
+    select coalesce(sum(units), 0) as total_units from line_rows
+  ),
+  top_rows as (
+    select
+      product_id,
+      max(name) as name,
+      sum(units) as units,
+      round(sum(line_revenue), 2) as revenue
+    from line_rows
+    where product_id is not null
+    group by product_id
+    order by revenue desc, units desc, product_id asc
+    limit 10
+  )
+  select
+    jsonb_build_object(
+      'units_sold', (select total_units from units_total),
+      'top_products', coalesce((select jsonb_agg(to_jsonb(t)) from top_rows t), '[]'::jsonb)
+    )
+  into v_top_products;
+
+  with days as (
+    select d::date as day
+    from generate_series(v_start_day, greatest(v_start_day, v_end_day), interval '1 day') d
+  ),
+  daily_agg as (
+    select
+      (o.created_at at time zone 'Africa/Cairo')::date as day,
+      coalesce(sum(o.total) filter (where o.status <> 'Cancelled'), 0) as revenue,
+      count(*) filter (where o.status <> 'Cancelled') as order_count
+    from public.orders o
+    where o.created_at >= p_start and o.created_at < p_end
+    group by 1
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'day', to_char(days.day, 'YYYY-MM-DD'),
+        'revenue', coalesce(daily_agg.revenue, 0),
+        'order_count', coalesce(daily_agg.order_count, 0)
+      )
+      order by days.day
+    ),
+    '[]'::jsonb
+  )
+  into v_daily
+  from days
+  left join daily_agg on daily_agg.day = days.day;
+
+  return v_summary
+    || jsonb_build_object(
+      'units_sold', coalesce((v_top_products->>'units_sold')::bigint, 0),
+      'orders_by_status', v_by_status,
+      'top_products', v_top_products->'top_products',
+      'daily_series', v_daily
+    );
+end;
+$function$;
+revoke all on function public._spider_admin_statistics_period(timestamptz, timestamptz) from public, anon, authenticated, service_role;
+
+create or replace function public.spider_admin_statistics(
+  p_from timestamptz,
+  p_to timestamptz
+) returns jsonb language plpgsql stable security definer set search_path = ''
+as $function$
+declare
+  v_cairo_from timestamp;
+  v_cairo_to timestamp;
+  v_prev_from timestamptz;
+  v_prev_to timestamptz;
+  v_global_threshold integer;
+  v_low_stock jsonb;
+begin
+  if not coalesce(public.is_admin(), false) then
+    raise exception 'Admin access required' using errcode = '42501';
+  end if;
+  if p_from is null or p_to is null or p_from >= p_to then
+    raise exception 'Invalid date range: p_from must be earlier than p_to';
+  end if;
+  if p_to - p_from > interval '366 days' then
+    raise exception 'Date range cannot exceed 366 days';
+  end if;
+
+  v_cairo_from := p_from at time zone 'Africa/Cairo';
+  v_cairo_to := p_to at time zone 'Africa/Cairo';
+  v_prev_to := p_from;
+  v_prev_from := (v_cairo_from - (v_cairo_to - v_cairo_from)) at time zone 'Africa/Cairo';
+
+  select coalesce(
+    (select s.low_stock_threshold from public.stock_alert_settings s where s.id = 1),
+    5
+  ) into v_global_threshold;
+
+  select coalesce(
+    jsonb_agg(to_jsonb(v)),
+    '[]'::jsonb
+  )
+  into v_low_stock
+  from (
+    select
+      pv.id,
+      pv.product_id,
+      p.name as product_name,
+      pv.size,
+      pv.color,
+      pv.stock,
+      coalesce(pv.low_stock_threshold, v_global_threshold) as threshold
+    from public.product_variants pv
+    join public.products p on p.id = pv.product_id
+    where pv.active
+      and p.active
+      and pv.stock <= coalesce(pv.low_stock_threshold, v_global_threshold)
+    order by pv.stock asc, pv.product_id asc, pv.size asc, pv.color asc
+    limit 20
+  ) v;
+
+  return jsonb_build_object(
+    'range', jsonb_build_object(
+      'from', p_from,
+      'to', p_to,
+      'previous_from', v_prev_from,
+      'previous_to', v_prev_to,
+      'timezone', 'Africa/Cairo'
+    ),
+    'current', public._spider_admin_statistics_period(p_from, p_to),
+    'previous', public._spider_admin_statistics_period(v_prev_from, v_prev_to),
+    'low_stock', v_low_stock
+  );
+end;
+$function$;
+
+revoke all on function public.spider_admin_statistics(timestamptz, timestamptz) from public, anon, authenticated, service_role;
+grant execute on function public.spider_admin_statistics(timestamptz, timestamptz) to authenticated;
+
+-- 9. Low-Stock Alerts & Threshold Settings
+create table public.stock_alert_settings (
+  id smallint primary key default 1 check (id = 1),
+  low_stock_threshold integer not null default 5
+    constraint stock_alert_settings_threshold_check check (low_stock_threshold >= 0 and low_stock_threshold <= 10000),
+  updated_at timestamptz not null default now()
+);
+insert into public.stock_alert_settings (id, low_stock_threshold) values (1, 5);
+
+create trigger stock_alert_settings_set_updated_at before update on public.stock_alert_settings
+  for each row execute function public.set_updated_at();
+
+alter table public.stock_alert_settings enable row level security;
+create policy stock_alert_settings_admin_manage on public.stock_alert_settings
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.stock_alert_settings from public, anon, authenticated, service_role;
+grant select, insert, update on public.stock_alert_settings to authenticated;
+
+create table public.stock_alerts (
+  id bigint generated by default as identity primary key,
+  variant_id bigint references public.product_variants(id) on delete set null,
+  label text not null constraint stock_alerts_label_check check (length(trim(label)) between 1 and 300),
+  kind text not null constraint stock_alerts_kind_check check (kind in ('low', 'out')),
+  stock_after integer not null constraint stock_alerts_stock_after_check check (stock_after >= 0),
+  threshold integer not null constraint stock_alerts_threshold_check check (threshold >= 0),
+  created_at timestamptz not null default now(),
+  status text not null default 'pending' constraint stock_alerts_status_check check (status in ('pending', 'sent', 'failed')),
+  attempts integer not null default 0 constraint stock_alerts_attempts_check check (attempts >= 0),
+  last_error text,
+  sent_at timestamptz
+);
+create index stock_alerts_created_at_idx on public.stock_alerts (created_at desc, id desc);
+create index stock_alerts_pending_idx on public.stock_alerts (status, created_at asc) where status <> 'sent';
+
+alter table public.stock_alerts enable row level security;
+create policy stock_alerts_admin_read on public.stock_alerts
+  for select to authenticated using (public.is_admin());
+revoke all on public.stock_alerts from public, anon, authenticated, service_role;
+grant select on public.stock_alerts to authenticated;
+grant select, update(status, attempts, last_error, sent_at), delete on public.stock_alerts to service_role;
+
+create or replace function public.enqueue_stock_alert_on_variant_update()
+returns trigger language plpgsql security definer set search_path = ''
+as $function$
+declare
+  v_product_name text;
+  v_global_threshold integer;
+  v_threshold integer;
+  v_kind text;
+  v_label text;
+begin
+  if new.stock >= old.stock then
+    return new;
+  end if;
+  begin
+    select p.name into v_product_name from public.products p where p.id = new.product_id;
+    if v_product_name is null or v_product_name like '[LOADTEST]%' then
+      return new;
+    end if;
+    select s.low_stock_threshold into v_global_threshold from public.stock_alert_settings s where s.id = 1;
+    v_threshold := coalesce(new.low_stock_threshold, v_global_threshold, 5);
+    if old.stock > 0 and new.stock = 0 then
+      v_kind := 'out';
+    elsif old.stock > v_threshold and new.stock <= v_threshold and new.stock > 0 then
+      v_kind := 'low';
+    else
+      return new;
+    end if;
+    v_label := left(trim(v_product_name) || ' (' || trim(new.color) || ' / ' || trim(new.size) || ')', 300);
+    insert into public.stock_alerts (variant_id, label, kind, stock_after, threshold, status, attempts)
+    values (new.id, v_label, v_kind, new.stock, v_threshold, 'pending', 0);
+  exception
+    when others then null;
+  end;
+  return new;
+end;
+$function$;
+revoke all on function public.enqueue_stock_alert_on_variant_update() from public, anon, authenticated, service_role;
+create trigger product_variants_stock_alert_trigger
+  after update of stock on public.product_variants
+  for each row execute function public.enqueue_stock_alert_on_variant_update();
 
 commit;

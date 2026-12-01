@@ -52,6 +52,12 @@ export const routes: Routes = [
     import('./admin/admin-products/admin-products').then((m) => m.AdminProducts),
 },
   {
+    path: 'admin/statistics',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./admin/admin-statistics/admin-statistics').then((m) => m.AdminStatistics),
+  },
+  {
     path: 'admin/settings',
     canActivate: [adminGuard],
     loadComponent: () => import('./admin/admin-settings/admin-settings').then((m) => m.AdminSettings),

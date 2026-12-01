@@ -68,8 +68,12 @@
         ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
       </a>
       @if (auth.isAdmin()) {
-        <a routerLink="/admin" routerLinkActive="active" (click)="closeMenu()">
+        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">
           <mat-icon aria-hidden="true">dashboard</mat-icon><span>Admin dashboard</span
+          ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
+        </a>
+        <a routerLink="/admin/statistics" routerLinkActive="active" (click)="closeMenu()">
+          <mat-icon aria-hidden="true">bar_chart</mat-icon><span>Statistics</span
           ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
         </a>
         <a routerLink="/admin/settings" routerLinkActive="active" (click)="closeMenu()">
