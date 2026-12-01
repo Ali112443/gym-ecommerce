@@ -51,4 +51,5 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
-backups/
+load-tests/.session-cache.json
+backups/load-tests/.session-cache.json
