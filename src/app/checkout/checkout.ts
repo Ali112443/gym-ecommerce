@@ -34,6 +34,9 @@ export class Checkout implements OnInit {
   readonly confirmedTotal = signal<number | null>(null);
   readonly confirmedCurrency = signal('');
   readonly whatsappLink = signal('');
+  readonly confirmedOrder = computed(() =>
+    this.store.orders().find((o) => o.id === this.orderId()) ?? null,
+  );
   /** Areas that are currently marked active — drives the <select> options. */
   readonly activeAreas = computed(() => this.storeConfig.areas().filter((a) => a.active));
   /** True while StoreConfigService is fetching settings + areas. */
