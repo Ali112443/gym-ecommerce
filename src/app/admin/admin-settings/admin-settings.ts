@@ -1,10 +1,11 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { StoreConfigService, PaymentMethod, StoreCoupon } from '../../store-config.service';
 
 @Component({
   selector: 'app-admin-settings',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './admin-settings.html',
   styleUrl: './admin-settings.css',
 })

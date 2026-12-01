@@ -16,38 +16,6 @@
   gap: 1rem;
 }
 
-.admin-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-bottom: 0.75rem;
-}
-
-.admin-tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 0.3rem 0.75rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.admin-tab:hover {
-  color: var(--ink);
-  border-color: var(--border-strong);
-}
-
-.admin-tab.is-active {
-  background: var(--btn-primary-bg);
-  border-color: var(--btn-primary-bg);
-  color: var(--btn-primary-fg);
-}
-
 .admin-header h1 {
   font-size: 1.75rem;
 }
@@ -492,12 +460,12 @@
   margin-top: 0.5rem;
 }
 
-.ui-toast.is-toast-error {
-  background: var(--negative);
-  color: #ffffff;
-}
-
 .toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
   margin-inline-start: 0.5rem;
   border: 0;
   background: transparent;

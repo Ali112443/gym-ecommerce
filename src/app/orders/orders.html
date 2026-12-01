@@ -1,9 +1,18 @@
 <div class="container orders-page">
-  <nav class="breadcrumbs" aria-label="Breadcrumb">
-    <a routerLink="/">Home</a>
-    <span aria-hidden="true">/</span>
-    <span class="crumb-current">Orders</span>
-  </nav>
+  @if (auth.isAdmin()) {
+    <nav class="admin-tabs" aria-label="Admin sections">
+      <a routerLink="/admin" class="admin-tab">Products</a>
+      <a routerLink="/admin/statistics" class="admin-tab">Statistics</a>
+      <a routerLink="/orders" class="admin-tab is-active" aria-current="page">Orders</a>
+      <a routerLink="/admin/settings" class="admin-tab">Settings</a>
+    </nav>
+  } @else {
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a routerLink="/">Home</a>
+      <span aria-hidden="true">/</span>
+      <span class="crumb-current">Orders</span>
+    </nav>
+  }
 
   <header class="orders-head">
     <div>

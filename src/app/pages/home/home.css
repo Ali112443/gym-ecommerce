@@ -163,8 +163,8 @@
 }
 
 .cat-pill {
-  min-height: 38px;
-  padding: 0.4rem 0.9rem;
+  min-height: var(--tap-min);
+  padding: 0.45rem 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--bg-page);
