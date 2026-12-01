@@ -1,4 +1,4 @@
-import { Component, computed, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, input, OnDestroy, OnInit, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
@@ -14,6 +14,8 @@ import { StoreConfigService } from '../../store-config.service';
   templateUrl: './home.html',
 })
 export class Home implements OnInit, OnDestroy {
+  readonly catalogOnly = input(false);
+
   readonly productService = inject(ProductService);
   readonly store = inject(StoreService);
   readonly storeConfig = inject(StoreConfigService);
@@ -29,6 +31,7 @@ export class Home implements OnInit, OnDestroy {
   readonly query = signal('');
   readonly sort = signal('featured');
   readonly maxPrice = signal(99999);
+  readonly skeletonSlots = [1, 2, 3, 4, 5, 6, 7, 8];
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
 
   readonly activeSearch = computed(() => (this.query().trim() || this.urlQuery()).trim());
@@ -83,6 +86,14 @@ export class Home implements OnInit, OnDestroy {
     if (hadInlineQuery) {
       void this.refreshCatalog();
     }
+  }
+
+  resetFilters() {
+    this.category.set('All');
+    this.sort.set('featured');
+    this.maxPrice.set(99999);
+    this.clearSearch();
+    void this.refreshCatalog();
   }
 
   loadMore() {
