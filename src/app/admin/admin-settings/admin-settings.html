@@ -56,7 +56,7 @@
         </label>
         <label>
           WhatsApp number
-          <input formControlName="whatsapp_number" maxlength="32" placeholder="+201000000000" />
+          <input formControlName="whatsapp_number" maxlength="32" placeholder="01068727501" />
           <small class="field-help">Used after checkout to generate a pre-filled WhatsApp order message link for the customer.</small>
         </label>
         <label>
@@ -148,6 +148,26 @@
       <button type="submit" [disabled]="saving()">{{ saving() ? 'SAVING…' : 'SAVE STORE SETTINGS' }}</button>
     </div>
   </form>
+
+  <section class="panel">
+    <div class="section-head">
+      <h2>Low-stock alerts</h2>
+      <p class="section-desc">Admin-only default threshold for low-stock notifications. Individual variants can override this value on the Products page. Notification credentials and owner WhatsApp/Telegram targets live strictly in Supabase Edge Function secrets, never in store settings.</p>
+    </div>
+
+    <div class="grid">
+      <label>
+        Global low-stock threshold
+        <input type="number" min="0" max="10000" step="1" [formControl]="alertThresholdControl" />
+        <small class="field-help">Fires a low-stock alert once when stock crosses down from above this number to at or below it (and an out-of-stock alert at 0).</small>
+      </label>
+      <div class="inline-submit">
+        <button type="button" [disabled]="alertSaving()" (click)="saveAlertThreshold()">
+          {{ alertSaving() ? 'SAVING…' : 'SAVE ALERT THRESHOLD' }}
+        </button>
+      </div>
+    </div>
+  </section>
 
   <section class="panel">
     <div class="section-head">

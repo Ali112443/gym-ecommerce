@@ -24,10 +24,10 @@
               ><strong>{{ storeConfig.config()?.currency_code }} {{ item.product.price | number }}</strong>
             </div>
             <div class="quantity-control">
-              <button (click)="quantity(item, -1)">−</button><span>{{ item.quantity }}</span
-              ><button (click)="quantity(item, 1)">＋</button>
+              <button type="button" [disabled]="item.quantity <= 1 || unavailable(item)" (click)="quantity(item, -1)">−</button><span>{{ item.quantity }}</span
+              ><button type="button" [disabled]="atMaxStock(item) || unavailable(item)" (click)="quantity(item, 1)">＋</button>
             </div>
-            @if (unavailable(item)) { <p class="coupon-message" role="alert">This size/color is currently unavailable. Remove it before checkout.</p> }
+            @if (unavailable(item)) { <p class="coupon-message" role="alert">Out of stock — remove this item before checkout.</p> }
             <div class="line-total">
               {{ storeConfig.config()?.currency_code }} {{ item.product.price * item.quantity | number
               }}<button class="remove-item" (click)="remove(item)">REMOVE</button>

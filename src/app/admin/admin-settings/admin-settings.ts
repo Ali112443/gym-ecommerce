@@ -12,9 +12,15 @@ export class AdminSettings implements OnInit {
   readonly settings = inject(StoreConfigService);
   private readonly fb = inject(FormBuilder);
   readonly saving = signal(false);
+  readonly alertSaving = signal(false);
   readonly areaSaving = signal(false);
   readonly couponSaving = signal(false);
   readonly message = signal('');
+  readonly alertThresholdControl = this.fb.nonNullable.control(5, [
+    Validators.required,
+    Validators.min(0),
+    Validators.max(10000),
+  ]);
   readonly paymentOptions: { value: PaymentMethod; label: string }[] = [
     { value: 'instapay', label: 'InstaPay' },
     { value: 'vodafone_cash', label: 'Vodafone Cash' },
@@ -59,6 +65,26 @@ export class AdminSettings implements OnInit {
     if (config) this.form.patchValue(config);
     const limits = await this.settings.loadAdminLimits();
     if (limits) this.form.patchValue(limits);
+    const threshold = await this.settings.loadLowStockThreshold();
+    this.alertThresholdControl.setValue(threshold);
+  }
+
+  async saveAlertThreshold() {
+    if (this.alertSaving()) return;
+    if (this.alertThresholdControl.invalid) {
+      this.alertThresholdControl.markAsTouched();
+      return;
+    }
+    this.alertSaving.set(true);
+    this.message.set('');
+    try {
+      await this.settings.saveLowStockThreshold(Number(this.alertThresholdControl.value));
+      this.message.set('Global low-stock alert threshold saved.');
+    } catch (error) {
+      this.message.set(error instanceof Error ? error.message : 'Could not save low-stock threshold');
+    } finally {
+      this.alertSaving.set(false);
+    }
   }
 
   isPaymentEnabled(method: PaymentMethod) { return this.form.controls.payment_methods.value.includes(method); }

@@ -5,6 +5,14 @@ import { CartItem, StoreService } from '../store.service';
 import { ProductService } from '../product.service';
 import { DecimalPipe } from '@angular/common';
 import { PaymentMethod, StoreConfigService } from '../store-config.service';
+import { environment } from '../../environments/environment';
+
+function normalizeWhatsappRecipient(raw: string | null | undefined): string {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  if (/^01[0125]\d{8}$/.test(digits)) return `2${digits}`;
+  if (digits.startsWith('00')) return digits.slice(2);
+  return digits;
+}
 
 @Component({
   imports: [ReactiveFormsModule, DecimalPipe, RouterLink],
@@ -58,8 +66,9 @@ export class Checkout implements OnInit {
       this.router.navigate(['/cart']);
       return;
     }
-    if (this.store.cart().some((item) => !item.product.active || this.store.variantStock(item.product, item.size, item.color) < 1)) {
-      this.error.set('One or more selected product variants are no longer available. Update your cart before ordering.');
+    const unavailableItem = this.store.cart().find((item) => !item.product.active || this.store.variantStock(item.product, item.size, item.color) < 1);
+    if (unavailableItem) {
+      this.error.set(`Sorry, ${unavailableItem.product.name} (${unavailableItem.size}/${unavailableItem.color}) is out of stock. Update your cart before ordering.`);
       return;
     }
     const checkoutDetails = this.form.getRawValue();
@@ -96,13 +105,16 @@ export class Checkout implements OnInit {
         selectedPaymentMethod,
         order.currencyCode || this.storeConfig.currencyCode(),
       );
-      const whatsappNumber = this.storeConfig.config()?.whatsapp_number.replace(/\D/g, '');
+      const whatsappNumber = normalizeWhatsappRecipient(
+        environment.whatsappNumber || this.storeConfig.config()?.whatsapp_number,
+      );
       if (whatsappNumber) {
         const whatsappMessage = `Order number: ${order.id}\n${orderMessage}`;
         this.whatsappLink.set(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`);
       }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Could not place the order. Please try again.');
+      void this.productService.refreshCartProducts();
     } finally {
       this.saving.set(false);
     }
@@ -165,4 +177,5 @@ export class Checkout implements OnInit {
     if (status === 'failed') return 'failed / cancelled';
     return 'pending confirmation';
   }
+  
 }

@@ -69,6 +69,28 @@ export class StoreConfigService {
     return data as Pick<StoreConfig, 'min_order_total' | 'max_order_total' | 'max_pending_orders_per_user' | 'max_orders_per_hour_per_user' | 'unpaid_order_expiry_minutes'> | null;
   }
 
+  async loadLowStockThreshold(): Promise<number> {
+    const { data, error } = await this.supabase
+      .from('stock_alert_settings')
+      .select('low_stock_threshold')
+      .eq('id', 1)
+      .maybeSingle();
+    if (error || !data) return 5;
+    return Number(data.low_stock_threshold ?? 5);
+  }
+
+  async saveLowStockThreshold(threshold: number) {
+    if (!Number.isInteger(threshold) || threshold < 0 || threshold > 10000) {
+      throw new Error('Global low-stock threshold must be an integer between 0 and 10,000');
+    }
+    const { data, error } = await this.supabase
+      .from('stock_alert_settings')
+      .upsert({ id: 1, low_stock_threshold: threshold })
+      .select('id');
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw new Error('Alert threshold update was not authorized');
+  }
+
   async loadCoupons() {
     try {
       const { data, error } = await this.supabase.from('spider_store_coupons')

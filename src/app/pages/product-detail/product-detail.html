@@ -64,8 +64,8 @@
           </div>
         </div>
 
-        <button class="add-button" type="button" [disabled]="variantStock(selectedSize() || item.sizes[0], selectedColor() || item.colors[0]) < 1" (click)="addToBag()">
-          {{ variantStock(selectedSize() || item.sizes[0], selectedColor() || item.colors[0]) < 1 ? 'UNAVAILABLE' : added() ? 'ADDED TO YOUR BAG' : 'ADD TO BAG' }} <span>＋</span>
+        <button class="add-button" type="button" [disabled]="variantStock(selectedSize() || item.sizes[0], selectedColor() || item.colors[0]) < 1 || atCartStockLimit(selectedSize() || item.sizes[0], selectedColor() || item.colors[0])" (click)="addToBag()">
+          {{ variantStock(selectedSize() || item.sizes[0], selectedColor() || item.colors[0]) < 1 ? 'Out of stock' : atCartStockLimit(selectedSize() || item.sizes[0], selectedColor() || item.colors[0]) ? 'MAX STOCK IN BAG' : added() ? 'ADDED TO YOUR BAG' : 'ADD TO BAG' }} <span>＋</span>
         </button>
         <button class="wishlist-button" type="button" (click)="store.toggleWishlist(item.id)">
           {{ store.wishlist().includes(item.id) ? '♥ REMOVE FROM WISHLIST' : '♡ SAVE TO WISHLIST' }}

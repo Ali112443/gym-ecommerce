@@ -67,20 +67,29 @@ export function validateRuntimeConfig(
   fallback: RuntimeConfig,
   options: { requireConfig?: boolean; requireHttps?: boolean } = {},
 ): { config: RuntimeConfig | null; error: string | null } {
+  const requireConfig = options.requireConfig ?? false;
   const requireHttps = options.requireHttps ?? false;
   const candidate = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
 
-  const url = candidate && isConfiguredValue(candidate['supabaseUrl'])
-    ? candidate['supabaseUrl'].trim()
-    : isConfiguredValue(fallback.supabaseUrl)
-      ? fallback.supabaseUrl.trim()
-      : '';
+  const hasCandidatePair =
+    candidate !== null &&
+    isConfiguredValue(candidate['supabaseUrl']) &&
+    isConfiguredValue(candidate['supabasePublishableKey']);
 
-  const key = candidate && isConfiguredValue(candidate['supabasePublishableKey'])
-    ? candidate['supabasePublishableKey'].trim()
-    : isConfiguredValue(fallback.supabasePublishableKey)
-      ? fallback.supabasePublishableKey.trim()
-      : '';
+  let url = '';
+  let key = '';
+
+  if (hasCandidatePair) {
+    url = String(candidate['supabaseUrl']).trim();
+    key = String(candidate['supabasePublishableKey']).trim();
+  } else if (
+    !requireConfig &&
+    isConfiguredValue(fallback.supabaseUrl) &&
+    isConfiguredValue(fallback.supabasePublishableKey)
+  ) {
+    url = fallback.supabaseUrl.trim();
+    key = fallback.supabasePublishableKey.trim();
+  }
 
   if (!url || !key) {
     return {

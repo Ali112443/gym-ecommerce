@@ -96,6 +96,17 @@ export class ProductDetail {
     const product = this.product();
     return product ? this.store.variantStock(product, size, color) : 0;
   }
+  atCartStockLimit(size: string, color: string): boolean {
+    const product = this.product();
+    if (!product) return true;
+    const stock = this.variantStock(size, color);
+    if (stock < 1) return true;
+    const inCart = this.store
+      .cart()
+      .filter((item) => item.product.id === product.id && item.size === size && item.color === color)
+      .reduce((sum, item) => sum + item.quantity, 0);
+    return inCart >= stock;
+  }
   hasAvailableSize(size: string) {
     const product = this.product();
     return product ? (this.selectedColor()

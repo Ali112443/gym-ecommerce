@@ -1,6 +1,7 @@
 import { Component, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ProductService } from '../../product.service';
 import { Product } from '../../store.service';
 import { StoreConfigService } from '../../store-config.service';
@@ -10,7 +11,7 @@ const split = (text: string) =>
 
 @Component({
   selector: 'app-admin-products',
-  imports: [ReactiveFormsModule, DecimalPipe],
+  imports: [ReactiveFormsModule, DecimalPipe, DatePipe, RouterLink],
   templateUrl: './admin-products.html',
   styleUrl: './admin-products.css',
 })
@@ -27,9 +28,13 @@ export class AdminProducts implements OnInit {
   private file: File | null = null;
 
   async ngOnInit() {
-    await this.refreshAdminCatalog();
+    await Promise.all([
+      this.refreshAdminCatalog(),
+      this.productService.loadRecentStockAlerts(),
+    ]);
   }
   refreshAdminCatalog(append = false) { return this.productService.loadAdminCatalogPage(this.activeFilter(), append); }
+  refreshStockAlerts() { return this.productService.loadRecentStockAlerts(); }
 
   readonly form = this.fb.nonNullable.group({
     name: ['', Validators.required],
@@ -142,6 +147,17 @@ export class AdminProducts implements OnInit {
       this.message.set('Variant stock updated.');
     } catch (error) {
       this.message.set(error instanceof Error ? error.message : 'Could not update stock');
+    }
+  }
+
+  async setVariantThreshold(id: number, rawValue: string) {
+    const trimmed = rawValue.trim();
+    const threshold = trimmed === '' ? null : Number(trimmed);
+    try {
+      await this.productService.setVariantThreshold(id, threshold);
+      this.message.set(threshold === null ? 'Variant alert threshold reset to global default.' : 'Variant alert threshold updated.');
+    } catch (error) {
+      this.message.set(error instanceof Error ? error.message : 'Could not update alert threshold');
     }
   }
 

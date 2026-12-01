@@ -1,14 +1,13 @@
 import { Component, HostListener, inject, signal } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { ThemeService } from '../../theme.service/theme.service';
 import { StoreService } from '../../store.service';
 import { AuthService } from '../../auth.service';
 import { StoreConfigService } from '../../store-config.service';
+import { ProductService } from '../../product.service';
 
 @Component({
-  imports: [MatIconModule, MatToolbarModule, RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive],
   selector: 'app-header',
   templateUrl: './header.html',
   styleUrl: './header.css',
@@ -18,9 +17,11 @@ export class Header {
   readonly storeConfig = inject(StoreConfigService);
   readonly themeService = inject(ThemeService);
   readonly store = inject(StoreService);
+  private readonly router = inject(Router);
+  private readonly productService = inject(ProductService);
+
   readonly menuOpen = signal(false);
-  readonly cartVisible = signal(true);
-  private previousScrollY = 0;
+  readonly searchQuery = signal('');
 
   toggleMenu() {
     this.menuOpen.update((open) => !open);
@@ -30,22 +31,23 @@ export class Header {
     this.menuOpen.set(false);
   }
 
+  async submitSearch(event: Event) {
+    event.preventDefault();
+    const query = this.searchQuery().trim();
+    this.closeMenu();
+    await this.router.navigate(['/products'], {
+      queryParams: query ? { q: query } : {},
+    });
+    void this.productService.loadCatalogPage({
+      query,
+      category: 'All',
+      sort: 'featured',
+      maxPrice: 99999,
+    });
+  }
+
   @HostListener('document:keydown.escape')
   closeMenuOnEscape() {
     this.closeMenu();
-  }
-
-  @HostListener('window:scroll')
-  updateCartVisibility() {
-    const currentScrollY = window.scrollY;
-    const scrollDelta = currentScrollY - this.previousScrollY;
-
-    if (currentScrollY <= 24 || scrollDelta < -4) {
-      this.cartVisible.set(true);
-    } else if (scrollDelta > 4) {
-      this.cartVisible.set(false);
-    }
-
-    this.previousScrollY = currentScrollY;
   }
 }

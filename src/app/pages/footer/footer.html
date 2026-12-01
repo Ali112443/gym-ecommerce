@@ -1,20 +1,24 @@
 <footer class="footer">
-      <div class="container">
-
+  <div class="container">
     <div class="footer-top">
-      <a routerLink="/" class="brand">
-        <span class="brand-mark">I</span>
-        <span class="brand-text">
-          {{ storeConfig.storeName() }}
-          <small>{{ storeConfig.config()?.contact_email }}</small>
-        </span>
-      </a>
+      <div class="footer-brand-block">
+        <a routerLink="/" class="brand">
+          @if (storeConfig.config()?.logo_url) {
+            <img class="footer-logo" [src]="storeConfig.config()?.logo_url" [alt]="storeConfig.storeName()" loading="lazy" />
+          }
+          <span class="brand-name">{{ storeConfig.storeName() }}</span>
+        </a>
+        @if (storeConfig.config()?.contact_email) {
+          <small class="brand-email">{{ storeConfig.config()?.contact_email }}</small>
+        }
+      </div>
 
       <nav class="footer-nav" aria-label="Footer">
+        <a routerLink="/products">Shop</a>
         <a routerLink="/orders">My orders</a>
         <a routerLink="/wishlist">Wishlist</a>
         <a routerLink="/cart">Cart</a>
-        <span class="divider"></span>
+        <span class="divider" aria-hidden="true"></span>
         <a href="#">Privacy</a>
         <a href="#">Terms</a>
         <a href="#">Contact</a>
@@ -22,9 +26,10 @@
     </div>
 
     <div class="footer-bottom">
-      <p>&copy; 2026 Store. All rights reserved.</p>
-      <p class="tagline">{{ storeConfig.config()?.whatsapp_number || storeConfig.config()?.contact_phone }}</p>
+      <p>&copy; 2026 {{ storeConfig.storeName() }}. All rights reserved.</p>
+      @if (storeConfig.config()?.whatsapp_number || storeConfig.config()?.contact_phone) {
+        <p class="contact-meta">{{ storeConfig.config()?.whatsapp_number || storeConfig.config()?.contact_phone }}</p>
+      }
     </div>
-
   </div>
 </footer>

@@ -22,8 +22,22 @@ export class Cart implements OnInit {
   readonly unavailable = (item: import('../../store.service').CartItem) =>
     !item.product.active || this.store.variantStock(item.product, item.size, item.color) < 1;
   async ngOnInit() {
-    try { await Promise.all([this.productService.refreshCartProducts(), this.storeConfig.load()]); }
+    try {
+      await Promise.all([this.productService.refreshCartProducts(), this.storeConfig.load()]);
+      const clamped = this.store.cart().map((item) => {
+        const stock = this.store.variantStock(item.product, item.size, item.color);
+        return stock > 0 && item.quantity > stock ? { ...item, quantity: stock } : item;
+      });
+      this.store.saveCart(clamped);
+    }
     catch (error) { this.productService.error.set(error instanceof Error ? error.message : 'Could not refresh cart product availability.'); }
+  }
+  atMaxStock(item: import('../../store.service').CartItem): boolean {
+    const otherProductQuantity = this.store
+      .cart()
+      .filter((current) => current !== item && current.product.id === item.product.id && current.size === item.size && current.color === item.color)
+      .reduce((sum, current) => sum + current.quantity, 0);
+    return item.quantity + otherProductQuantity >= this.store.variantStock(item.product, item.size, item.color);
   }
   quantity(item: { product: import('../../store.service').Product; quantity: number; size: string; color: string }, change: number) {
     const otherProductQuantity = this.store

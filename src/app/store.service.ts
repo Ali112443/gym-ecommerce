@@ -1,7 +1,14 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { variantQuantityLimit } from './order-rules.mjs';
-import { buildCreateOrderArgs, checkoutErrorMessage, orderRecordFromRpc } from './checkout-contract.mjs';
+import {
+  applyOutOfStockToCart,
+  buildCreateOrderArgs,
+  checkoutErrorMessage,
+  isAvailabilityError,
+  orderRecordFromRpc,
+  parseOutOfStockVariantId,
+} from './checkout-contract.mjs';
 
 export interface Product {
   id: number;
@@ -22,7 +29,15 @@ export interface Product {
   active: boolean;
   createdAt: string | null;
 }
-export interface ProductVariant { id: number; size: string; color: string; stock: number | null; active: boolean; available: boolean; }
+export interface ProductVariant {
+  id: number;
+  size: string;
+  color: string;
+  stock: number | null;
+  active: boolean;
+  available: boolean;
+  lowStockThreshold?: number | null;
+}
 export interface CartItem {
   product: Product;
   quantity: number;
@@ -315,7 +330,42 @@ export class StoreService {
     const { data, error } = await this.supabase.rpc('create_order', {
       ...buildCreateOrderArgs(cart, shipping, paymentMethod, request.coupon, idempotencyKey),
     });
-    if (error) throw new Error(checkoutErrorMessage(error));
+    if (error) {
+      const outOfStockVariantId = parseOutOfStockVariantId(error);
+      if (outOfStockVariantId !== null) {
+        let availableStock = 0;
+        try {
+          const { data: variantRow } = await this.supabase
+            .from('product_variants')
+            .select('id, stock, active')
+            .eq('id', outOfStockVariantId)
+            .maybeSingle();
+          if (variantRow && variantRow.active) {
+            availableStock = Math.max(0, Number(variantRow.stock ?? 0));
+          }
+        } catch {
+          // If the stock lookup fails, fall back to 0 so the customer cannot submit an invalid quantity.
+        }
+        const { cart: updatedCart, message } = applyOutOfStockToCart(cart, outOfStockVariantId, availableStock);
+        this.saveCart(updatedCart);
+        this.memoryOrderAttempt = null;
+        try {
+          sessionStorage.removeItem('spider-order-attempt');
+        } catch {
+          // Storage can be disabled.
+        }
+        throw new Error(message);
+      }
+      if (isAvailabilityError(error)) {
+        this.memoryOrderAttempt = null;
+        try {
+          sessionStorage.removeItem('spider-order-attempt');
+        } catch {
+          // Storage can be disabled.
+        }
+      }
+      throw new Error(checkoutErrorMessage(error, cart));
+    }
     const row = orderRecordFromRpc(data);
     if (!row) throw new Error('The server did not return the created order');
     const order = toOrder(row as unknown as OrderRow);

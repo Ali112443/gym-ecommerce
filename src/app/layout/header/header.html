@@ -1,115 +1,209 @@
-<mat-toolbar class="site-toolbar">
-  <div class="toolbar-content">
-    <a routerLink="/" class="store-name" [attr.aria-label]="storeConfig.storeName() + ' home'">
-      @if (storeConfig.config()?.logo_url) { <img class="brand-logo" [src]="storeConfig.config()?.logo_url" [alt]="storeConfig.storeName()" /> }
-      @else { <span class="brand-mark" aria-hidden="true">{{ storeConfig.storeName().slice(0, 1) }}</span> }
-      <span class="brand-copy">{{ storeConfig.storeName() }}<small>{{ storeConfig.config()?.contact_email }}</small></span>
-    </a>
-
-    <div class="header-actions">
-      <button
-        class="theme-button"
-        (click)="themeService.toggleTheme()"
-        type="button"
-        [attr.aria-label]="
-          themeService.isDarkMode() ? 'Switch to light mode' : 'Switch to dark mode'
-        "
-        title="Toggle color theme"
-      >
-        @if (themeService.isDarkMode()) {
-          <mat-icon aria-hidden="true">light_mode</mat-icon>
-        } @else {
-          <mat-icon aria-hidden="true">dark_mode</mat-icon>
+<header class="site-header">
+  <div class="container header-inner">
+    <div class="header-start">
+      <a routerLink="/" class="store-name" [attr.aria-label]="storeConfig.storeName() + ' home'">
+        @if (storeConfig.config()?.logo_url) {
+          <img class="brand-logo" [src]="storeConfig.config()?.logo_url" [alt]="storeConfig.storeName()" />
         }
-      </button>
+        <span class="brand-wordmark">{{ storeConfig.storeName() }}</span>
+      </a>
 
-      <button
-        class="menu-button"
-        type="button"
-        (click)="toggleMenu()"
-        [attr.aria-expanded]="menuOpen()"
-        aria-controls="site-menu"
-        [attr.aria-label]="menuOpen() ? 'Close navigation menu' : 'Open navigation menu'"
-      >
-        <mat-icon aria-hidden="true">{{ menuOpen() ? 'close' : 'menu' }}</mat-icon>
-      </button>
+      <nav class="desktop-nav" aria-label="Primary navigation">
+        <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+        <a routerLink="/products" routerLinkActive="is-active">Shop</a>
+        <a routerLink="/orders" routerLinkActive="is-active">Orders</a>
+        @if (auth.isAdmin()) {
+          <a routerLink="/admin" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">Products</a>
+          <a routerLink="/admin/statistics" routerLinkActive="is-active">Statistics</a>
+          <a routerLink="/admin/settings" routerLinkActive="is-active">Settings</a>
+        }
+      </nav>
+    </div>
+
+    <div class="header-end">
+      <form class="ui-search header-search" role="search" (submit)="submitSearch($event)">
+        <input
+          type="search"
+          [value]="searchQuery()"
+          (input)="searchQuery.set($any($event.target).value)"
+          placeholder="Search"
+          aria-label="Search products"
+        />
+        <button type="submit" class="ui-search-btn" aria-label="Submit search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+        </button>
+      </form>
+
+      <div class="header-icons">
+        <a
+          class="ui-icon-btn"
+          routerLink="/cart"
+          [attr.aria-label]="'Open cart with ' + store.cartCount() + ' items'"
+          title="Open cart"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path>
+            <path d="M3 6h18"></path>
+            <path d="M16 10a4 4 0 0 1-8 0"></path>
+          </svg>
+          @if (store.cartCount()) {
+            <b class="ui-count-badge header-badge">{{ store.cartCount() }}</b>
+          }
+        </a>
+
+        <a
+          class="ui-icon-btn"
+          routerLink="/wishlist"
+          [attr.aria-label]="'Wishlist (' + store.wishlist().length + ' items)'"
+          title="Wishlist"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+          </svg>
+          @if (store.wishlist().length) {
+            <b class="ui-count-badge header-badge is-neutral">{{ store.wishlist().length }}</b>
+          }
+        </a>
+
+        <a
+          class="ui-icon-btn"
+          [routerLink]="auth.isLoggedIn() ? '/profile' : '/sign-in'"
+          [attr.aria-label]="auth.isLoggedIn() ? 'My account' : 'Sign in to your account'"
+          [title]="auth.isLoggedIn() ? 'My account' : 'Sign in'"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"></circle>
+            <path d="M20 21a8 8 0 0 0-16 0"></path>
+          </svg>
+        </a>
+
+        <button
+          class="ui-icon-btn desktop-only-btn"
+          (click)="themeService.toggleTheme()"
+          type="button"
+          [attr.aria-label]="
+            themeService.isDarkMode() ? 'Switch to light mode' : 'Switch to dark mode'
+          "
+          title="Toggle color theme"
+        >
+          @if (themeService.isDarkMode()) {
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          } @else {
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          }
+        </button>
+
+        @if (auth.isLoggedIn()) {
+          <button
+            class="ui-icon-btn desktop-only-btn"
+            type="button"
+            (click)="auth.signOut()"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+          </button>
+        }
+
+        <button
+          class="ui-icon-btn menu-button"
+          type="button"
+          (click)="toggleMenu()"
+          [attr.aria-expanded]="menuOpen()"
+          aria-controls="site-menu"
+          [attr.aria-label]="menuOpen() ? 'Close navigation menu' : 'Open navigation menu'"
+        >
+          @if (menuOpen()) {
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          } @else {
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="17" x2="20" y2="17"></line>
+            </svg>
+          }
+        </button>
+      </div>
     </div>
   </div>
-</mat-toolbar>
+</header>
 
 @if (menuOpen()) {
-  <button class="menu-overlay" type="button" aria-label="Close menu" (click)="closeMenu()"></button>
-  <aside class="menu-panel" id="site-menu" aria-label="Site navigation">
-    <div class="menu-heading">
-      <div>
-        <span class="menu-eyebrow">{{ storeConfig.storeName() }}</span>
-        <h2>Where to?</h2>
-      </div>
-      <button class="menu-close" type="button" aria-label="Close menu" (click)="closeMenu()">
-        <mat-icon aria-hidden="true">close</mat-icon>
+  <button class="ui-backdrop" type="button" aria-label="Close menu" (click)="closeMenu()"></button>
+  <aside class="ui-drawer mobile-drawer" id="site-menu" aria-label="Site navigation">
+    <div class="drawer-head">
+      <span class="brand-wordmark">{{ storeConfig.storeName() }}</span>
+      <button class="ui-icon-btn" type="button" aria-label="Close menu" (click)="closeMenu()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"></path>
+        </svg>
       </button>
     </div>
 
-    <nav class="menu-links">
-      <a routerLink="/products" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon aria-hidden="true">storefront</mat-icon><span>Shop collection</span
-        ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
-      </a>
-      <a routerLink="/wishlist" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon aria-hidden="true">favorite_border</mat-icon><span>Wishlist</span
-        ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
-      </a>
-      <a routerLink="/orders" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon aria-hidden="true">receipt_long</mat-icon><span>My orders</span
-        ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
-      </a>
-      <a routerLink="/profile" routerLinkActive="active" (click)="closeMenu()">
-        <mat-icon aria-hidden="true">person_outline</mat-icon><span>My account</span
-        ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
-      </a>
+    <form class="ui-search drawer-search" role="search" (submit)="submitSearch($event)">
+      <input
+        type="search"
+        [value]="searchQuery()"
+        (input)="searchQuery.set($any($event.target).value)"
+        placeholder="Search products…"
+        aria-label="Search products"
+      />
+      <button type="submit" class="ui-search-btn" aria-label="Submit search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+      </button>
+    </form>
+
+    <nav class="drawer-links" aria-label="Mobile navigation">
+      <a routerLink="/" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">Home</a>
+      <a routerLink="/products" routerLinkActive="is-active" (click)="closeMenu()">Shop collection</a>
+      <a routerLink="/wishlist" routerLinkActive="is-active" (click)="closeMenu()">Wishlist</a>
+      <a routerLink="/orders" routerLinkActive="is-active" (click)="closeMenu()">My orders</a>
+      <a routerLink="/profile" routerLinkActive="is-active" (click)="closeMenu()">My account</a>
+
       @if (auth.isAdmin()) {
-        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">
-          <mat-icon aria-hidden="true">dashboard</mat-icon><span>Admin dashboard</span
-          ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
-        </a>
-        <a routerLink="/admin/statistics" routerLinkActive="active" (click)="closeMenu()">
-          <mat-icon aria-hidden="true">bar_chart</mat-icon><span>Statistics</span
-          ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
-        </a>
-        <a routerLink="/admin/settings" routerLinkActive="active" (click)="closeMenu()">
-          <mat-icon aria-hidden="true">settings</mat-icon><span>Store settings</span
-          ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
-        </a>
+        <hr class="ui-divider drawer-divider" />
+        <span class="drawer-section-label">Admin</span>
+        <a routerLink="/admin" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }" (click)="closeMenu()">Products &amp; Stock</a>
+        <a routerLink="/admin/statistics" routerLinkActive="is-active" (click)="closeMenu()">Statistics</a>
+        <a routerLink="/admin/settings" routerLinkActive="is-active" (click)="closeMenu()">Store settings</a>
       }
     </nav>
 
-    <div class="menu-footer">
+    <div class="drawer-footer">
+      <button
+        type="button"
+        class="ui-btn ui-btn-secondary ui-btn-block"
+        (click)="themeService.toggleTheme()"
+      >
+        {{ themeService.isDarkMode() ? 'Switch to light mode' : 'Switch to dark mode' }}
+      </button>
+
       @if (auth.isLoggedIn()) {
-        <button type="button" class="menu-auth" (click)="auth.signOut(); closeMenu()">
-          <mat-icon aria-hidden="true">logout</mat-icon><span>Sign out</span>
+        <button type="button" class="ui-btn ui-btn-primary ui-btn-block" (click)="auth.signOut(); closeMenu()">
+          Sign out
         </button>
       } @else {
-        <a class="menu-auth" routerLink="/sign-in" (click)="closeMenu()">
-          <mat-icon aria-hidden="true">login</mat-icon><span>Sign in to your account</span
-          ><mat-icon class="link-arrow" aria-hidden="true">arrow_outward</mat-icon>
+        <a class="ui-btn ui-btn-primary ui-btn-block" routerLink="/sign-in" (click)="closeMenu()">
+          Sign in to your account
         </a>
       }
-      <p>BUILT FOR THE WORK YOU CAME TO DO.</p>
     </div>
   </aside>
-}
-
-@if (!menuOpen()) {
-  <a
-    class="floating-cart"
-    [class.is-hidden]="!cartVisible()"
-    routerLink="/cart"
-    [attr.aria-label]="'Open cart with ' + store.cartCount() + ' items'"
-    title="Open cart"
-  >
-    <mat-icon aria-hidden="true">shopping_cart</mat-icon>
-    @if (store.cartCount()) {
-      <b class="floating-cart-count">{{ store.cartCount() }}</b>
-    }
-  </a>
 }

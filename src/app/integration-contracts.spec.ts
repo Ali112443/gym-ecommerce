@@ -75,13 +75,36 @@ describe('Spider Store integration contracts', () => {
     // Dev fallback works when config file is absent
     expect(validateRuntimeConfig(null, devFallback, { requireConfig: false, requireHttps: false }).config).toEqual(devFallback);
 
-    // Placeholder values are ignored
+    // Placeholder values in candidate fall back to the entire dev fallback pair (never mixed)
     expect(
       validateRuntimeConfig(
         { supabaseUrl: 'REPLACE_WITH_CLIENT_SUPABASE_URL', supabasePublishableKey: 'sb_publishable_client' },
         devFallback,
       ).config,
-    ).toEqual({ supabaseUrl: 'https://default.supabase.co', supabasePublishableKey: 'sb_publishable_client' });
+    ).toEqual(devFallback);
+
+    // requireConfig: true with null config and valid fallback must fail closed (never use fallback)
+    const prodWithFallback = validateRuntimeConfig(null, devFallback, { requireConfig: true, requireHttps: true });
+    expect(prodWithFallback.config).toBeNull();
+    expect(prodWithFallback.error).toMatch(/missing/i);
+
+    // Candidate with valid URL but placeholder key falls back to devFallback as a whole
+    expect(
+      validateRuntimeConfig(
+        { supabaseUrl: 'https://client.supabase.co', supabasePublishableKey: 'REPLACE_WITH_KEY' },
+        devFallback,
+        { requireConfig: false, requireHttps: false },
+      ).config,
+    ).toEqual(devFallback);
+
+    // Candidate with both valid values uses ONLY the candidate pair
+    expect(
+      validateRuntimeConfig(
+        { supabaseUrl: 'https://client.supabase.co', supabasePublishableKey: 'sb_publishable_client' },
+        devFallback,
+        { requireConfig: false, requireHttps: false },
+      ).config,
+    ).toEqual({ supabaseUrl: 'https://client.supabase.co', supabasePublishableKey: 'sb_publishable_client' });
 
     // Forbidden secret keys are rejected
     const secretResult = validateRuntimeConfig(
@@ -120,7 +143,7 @@ describe('Spider Store integration contracts', () => {
 
     const serviceJwt = makeFakeJwt('{"alg":"HS256"}', '{"role":"service_role"}');
     const upperServiceJwt = makeFakeJwt('{"alg":"HS256"}', '{"role":"SERVICE_ROLE"}');
-    const spacedHeaderJwt = makeFakeJwt('  {"alg":"HS256"}', ' {"role":"service_role"}');
+    const spacedHeaderJwt = makeFakeJwt('{ "alg":"HS256"}', '{ "role":"service_role"}');
     expect(spacedHeaderJwt.startsWith('eyA')).toBe(true);
 
     // (a) JWT with role 'service_role' -> rejected
@@ -135,7 +158,7 @@ describe('Spider Store integration contracts', () => {
     expect(resB.error).toMatch(/privileged key/i);
     expect(resB.error).not.toContain(upperServiceJwt);
 
-    // (c) JWT with leading JSON whitespace (starts with 'eyA') -> rejected
+    // (c) JWT with whitespace inside the JSON (starts with 'eyAi') -> rejected
     const resC = validateRuntimeConfig({ supabaseUrl: 'https://c.supabase.co', supabasePublishableKey: spacedHeaderJwt }, emptyFallback, opts);
     expect(resC.config).toBeNull();
     expect(resC.error).toMatch(/privileged key/i);
@@ -213,6 +236,12 @@ describe('Spider Store integration contracts', () => {
       'create or replace function public.create_order',
       'create or replace function public.cancel_own_order',
       'create or replace function public.spider_admin_dashboard',
+      'create or replace function public.spider_admin_statistics',
+      'orders_status_created_at_idx',
+      'create table public.stock_alert_settings',
+      'create table public.stock_alerts',
+      'create or replace function public.enqueue_stock_alert_on_variant_update',
+      'low_stock_threshold',
       'create or replace function public.has_delivered_purchase',
     ]) {
       expect(schemaSql).toContain(identifier);

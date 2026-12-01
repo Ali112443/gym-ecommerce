@@ -15,6 +15,20 @@ interface ProductRow {
   active: boolean; created_at: string | null;
 }
 
+export interface StockAlertItem {
+  id: number;
+  variant_id: number | null;
+  label: string;
+  kind: 'low' | 'out';
+  stock_after: number;
+  threshold: number;
+  status: 'pending' | 'sent' | 'failed';
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  sent_at: string | null;
+}
+
 export const toProduct = mapProductRow;
 
 @Injectable({ providedIn: 'root' })
@@ -23,6 +37,7 @@ export class ProductService {
   private store = inject(StoreService);
 
   readonly products = signal<Product[]>([]);
+  readonly recentStockAlerts = signal<StockAlertItem[]>([]);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly categories = signal<string[]>([]);
@@ -124,20 +139,65 @@ export class ProductService {
   }
 
   async loadAdminStock() {
-    const { data, error } = await this.supabase
-      .from('product_variants').select('id,product_id,size,color,stock,active').order('id');
-    if (error) throw new Error(error.message);
+    let rows: Array<{
+      id: number | string;
+      product_id: number | string;
+      size: string;
+      color: string;
+      stock: number | string;
+      active: boolean;
+      low_stock_threshold?: number | null;
+    }> = [];
+
+    const withThreshold = await this.supabase
+      .from('product_variants')
+      .select('id,product_id,size,color,stock,active,low_stock_threshold')
+      .order('id');
+
+    if (withThreshold.error) {
+      const fallback = await this.supabase
+        .from('product_variants')
+        .select('id,product_id,size,color,stock,active')
+        .order('id');
+      if (fallback.error) throw new Error(fallback.error.message);
+      rows = fallback.data ?? [];
+    } else {
+      rows = withThreshold.data ?? [];
+    }
+
     const byProduct = new Map<number, Product['variants']>();
-    for (const row of data ?? []) {
+    for (const row of rows) {
       const list = byProduct.get(Number(row.product_id)) ?? [];
-      list.push({ id: Number(row.id), size: row.size, color: row.color,
-        stock: Number(row.stock), active: row.active, available: row.active && Number(row.stock) > 0 });
+      list.push({
+        id: Number(row.id),
+        size: row.size,
+        color: row.color,
+        stock: Number(row.stock),
+        active: row.active,
+        available: row.active && Number(row.stock) > 0,
+        lowStockThreshold: row.low_stock_threshold ?? null,
+      });
       byProduct.set(Number(row.product_id), list);
     }
     this.products.update((items) => items.map((product) => {
       const variants = byProduct.get(product.id) ?? [];
       return { ...product, variants, stock: variants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0) };
     }));
+  }
+
+  async loadRecentStockAlerts(limit = 20) {
+    const { data, error } = await this.supabase
+      .from('stock_alerts')
+      .select('id,variant_id,label,kind,stock_after,threshold,status,attempts,last_error,created_at,sent_at')
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(limit);
+    if (error) {
+      // Gracefully keep UI usable before migration 20261201000500 is applied
+      this.recentStockAlerts.set([]);
+      return;
+    }
+    this.recentStockAlerts.set((data ?? []) as StockAlertItem[]);
   }
 
   async loadAdminCatalogPage(active: 'all' | 'active' | 'inactive' = 'all', append = false) {
@@ -266,6 +326,20 @@ export class ProductService {
       .select('id');
     if (error) throw new Error(error.message);
     if (!data?.length) throw new Error('Stock update was not authorized or variant was not found');
+    await Promise.all([this.loadAdminStock(), this.loadRecentStockAlerts()]);
+  }
+
+  async setVariantThreshold(id: number, threshold: number | null) {
+    if (threshold !== null && (!Number.isInteger(threshold) || threshold < 0 || threshold > 10000)) {
+      throw new Error('Alert threshold override must be blank or a whole number between 0 and 10,000');
+    }
+    const { data, error } = await this.supabase
+      .from('product_variants')
+      .update({ low_stock_threshold: threshold, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id');
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw new Error('Threshold update was not authorized or variant was not found');
     await this.loadAdminStock();
   }
 

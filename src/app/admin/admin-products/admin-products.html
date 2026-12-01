@@ -1,54 +1,88 @@
 <section class="container admin">
   <header class="admin-head">
-    <span class="eyebrow">ADMIN</span>
-    <h1>PRODUCTS <span>DASHBOARD</span></h1>
+    <div>
+      <span class="eyebrow">ADMIN</span>
+      <h1>PRODUCTS <span>DASHBOARD</span></h1>
+    </div>
+    <div class="admin-head-links">
+      <a routerLink="/admin/statistics" class="btn-edit">Statistics</a>
+      <a routerLink="/admin/settings" class="btn-edit">Store settings</a>
+    </div>
   </header>
 
   <form class="admin-form" [formGroup]="form" (ngSubmit)="submit()">
-    <h2 class="field-wide">{{ editingId() ? 'Edit product' : 'Add a new product' }}</h2>
+    <div class="form-head field-wide">
+      <h2>{{ editingId() ? 'Edit product' : 'Add a new product' }}</h2>
+      <p class="form-subtitle">Configure product details, pricing, media, and available size/color variants.</p>
+    </div>
 
-    <label>
-      Name
-      <input formControlName="name" placeholder="Iron Classic Tee" />
-    </label>
+    <fieldset class="form-section field-wide">
+      <legend>Basic details</legend>
+      <div class="form-grid">
+        <label>
+          <span>Name</span>
+          <input formControlName="name" placeholder="Iron Classic Tee" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small class="field-error">Product name is required.</small>
+          }
+        </label>
 
-    <label>
-      Category
-      <input formControlName="category" list="product-categories" placeholder="Type an existing or new category" />
-      <datalist id="product-categories">@for (category of productService.categories(); track category) { <option [value]="category"></option> }</datalist>
-    </label>
+        <label>
+          <span>Category</span>
+          <input formControlName="category" list="product-categories" placeholder="Type an existing or new category" />
+          <datalist id="product-categories">@for (category of productService.categories(); track category) { <option [value]="category"></option> }</datalist>
+          @if (form.controls.category.touched && form.controls.category.invalid) {
+            <small class="field-error">Category is required.</small>
+          }
+        </label>
 
-    <label>
-      Price ({{ storeConfig.currencyCode() }})
-      <input type="number" formControlName="price" />
-    </label>
+        <label>
+          <span>Price ({{ storeConfig.currencyCode() }})</span>
+          <input type="number" min="1" step="0.01" formControlName="price" />
+          @if (form.controls.price.touched && form.controls.price.invalid) {
+            <small class="field-error">Enter a price of at least 1.</small>
+          }
+        </label>
 
-    <label>
-      Image
-      @if (editingId()) {
-        <small>leave empty to keep the current image</small>
-      }
-      <input #fileInput type="file" accept="image/*" (change)="onFile($event)" />
-    </label>
+        <label class="field-wide">
+          <span>Description</span>
+          <textarea formControlName="description" rows="3" placeholder="Short product description shown on the product page"></textarea>
+          @if (form.controls.description.touched && form.controls.description.invalid) {
+            <small class="field-error">Description is required.</small>
+          }
+        </label>
+      </div>
+    </fieldset>
 
-    <label>
-      Colors <small>comma separated</small>
-      <input formControlName="colors" />
-    </label>
+    <fieldset class="form-section field-wide">
+      <legend>Variants &amp; media</legend>
+      <div class="form-grid">
+        <label>
+          <span>Colors <small>comma separated</small></span>
+          <input formControlName="colors" placeholder="Black, Grey" />
+          @if (form.controls.colors.touched && form.controls.colors.invalid) {
+            <small class="field-error">Enter at least one color.</small>
+          }
+        </label>
 
-    <label>
-      Sizes <small>comma separated</small>
-      <input formControlName="sizes" />
-    </label>
+        <label>
+          <span>Sizes <small>comma separated</small></span>
+          <input formControlName="sizes" placeholder="S, M, L, XL" />
+          @if (form.controls.sizes.touched && form.controls.sizes.invalid) {
+            <small class="field-error">Enter at least one size.</small>
+          }
+        </label>
 
-    <label class="field-wide">
-      Description
-      <textarea formControlName="description" rows="3"></textarea>
-    </label>
+        <label class="field-wide">
+          <span>Image @if (editingId()) { <small>leave empty to keep the current image</small> }</span>
+          <input #fileInput type="file" accept="image/*" (change)="onFile($event)" />
+        </label>
+      </div>
+    </fieldset>
 
     <div class="field-wide admin-actions">
       @if (message()) {
-        <p class="admin-message">{{ message() }}</p>
+        <p class="admin-message" role="status">{{ message() }}</p>
       }
       <div class="admin-buttons">
         @if (editingId()) {
@@ -79,31 +113,106 @@
           <span class="admin-row-name">{{ product.name }}</span>
           <small>{{ product.category }}</small>
         </div>
-        <strong>{{ storeConfig.currencyCode() }} {{ product.price | number }}</strong>
-        <span>{{ product.active ? 'Active' : 'Inactive' }}</span>
-        <div class="variant-stock-list">
-          @for (variant of product.variants; track variant.id) {
-            <div class="variant-stock-row">
-              <label>{{ variant.color }} / {{ variant.size }}{{ variant.active ? '' : ' (retired variant)' }}
-                <input #variantStock type="number" min="0" step="1" [value]="'' + (variant.stock ?? 0)"
-                  [disabled]="!variant.active"
-                  (change)="setVariantStock(variant.id, variantStock.value)" />
-              </label>
-              <button type="button" [disabled]="saving()" (click)="toggleVariant(variant.id, !variant.active)">{{ variant.active ? 'Disable variant' : 'Enable variant' }}</button>
-            </div>
-          } @empty {
-            <small>No size/color variants are configured.</small>
-          }
-        </div>
+        <strong class="admin-row-price">{{ storeConfig.currencyCode() }} {{ product.price | number }}</strong>
+        <span class="status-badge" [class.is-inactive]="!product.active">{{ product.active ? 'Active' : 'Inactive' }}</span>
         <div class="admin-row-actions">
           <button class="btn-edit" type="button" (click)="startEdit(product)">Edit</button>
           <button class="btn-edit" type="button" [disabled]="saving()" (click)="toggleActive(product)">{{ product.active ? 'Deactivate' : 'Activate' }}</button>
           <button class="btn-delete" type="button" [disabled]="saving()" (click)="remove(product.id)">Delete</button>
+        </div>
+
+        <div class="variant-stock-list">
+          <div class="variant-stock-header">
+            <span>Variant</span>
+            <span>Price</span>
+            <span>Stock</span>
+            <span>Alert &le;</span>
+            <span>Status</span>
+            <span>Actions</span>
+          </div>
+          @for (variant of product.variants; track variant.id) {
+            <div class="variant-stock-row" [class.is-retired]="!variant.active">
+              <div class="variant-name">
+                <span class="variant-mobile-label">Variant</span>
+                <span>{{ variant.color }} / {{ variant.size }}</span>
+              </div>
+              <div class="variant-price">
+                <span class="variant-mobile-label">Price</span>
+                <span>{{ storeConfig.currencyCode() }} {{ product.price | number }}</span>
+              </div>
+              <div class="variant-stock-field">
+                <span class="variant-mobile-label">Stock</span>
+                <input #variantStock type="number" min="0" step="1"
+                  [attr.aria-label]="'Stock for ' + variant.color + ' / ' + variant.size"
+                  [value]="'' + (variant.stock ?? 0)"
+                  [disabled]="!variant.active"
+                  (change)="setVariantStock(variant.id, variantStock.value)" />
+              </div>
+              <div class="variant-stock-field">
+                <span class="variant-mobile-label">Alert &le;</span>
+                <input #variantThreshold type="number" min="0" max="10000" step="1"
+                  placeholder="Default"
+                  [attr.aria-label]="'Low-stock alert override for ' + variant.color + ' / ' + variant.size"
+                  [value]="variant.lowStockThreshold === null || variant.lowStockThreshold === undefined ? '' : '' + variant.lowStockThreshold"
+                  [disabled]="!variant.active"
+                  (change)="setVariantThreshold(variant.id, variantThreshold.value)" />
+              </div>
+              <div class="variant-status">
+                <span class="variant-mobile-label">Status</span>
+                <span class="status-badge"
+                  [class.is-inactive]="!variant.active"
+                  [class.is-out]="variant.active && (variant.stock ?? 0) <= 0">
+                  {{ !variant.active ? 'Retired' : (variant.stock ?? 0) > 0 ? 'Active' : 'Out of stock' }}
+                </span>
+              </div>
+              <div class="variant-actions">
+                <button class="btn-variant" type="button" [disabled]="saving()" (click)="toggleVariant(variant.id, !variant.active)">
+                  {{ variant.active ? 'Disable variant' : 'Enable variant' }}
+                </button>
+              </div>
+            </div>
+          } @empty {
+            <small class="variant-empty">No size/color variants are configured.</small>
+          }
         </div>
       </div>
     } @empty {
       <p class="admin-empty">No products yet. Add your first one above.</p>
     }
   </div>
-  @if (productService.hasMoreAdminCatalog()) { <button type="button" [disabled]="productService.loading()" (click)="refreshAdminCatalog(true)">LOAD MORE PRODUCTS</button> }
+  @if (productService.hasMoreAdminCatalog()) {
+    <div class="load-more-wrap">
+      <button class="btn btn-outline" type="button" [disabled]="productService.loading()" (click)="refreshAdminCatalog(true)">LOAD MORE PRODUCTS</button>
+    </div>
+  }
+
+  <div class="admin-list-head">
+    <h2>Recent stock alerts</h2>
+    <span>{{ productService.recentStockAlerts().length }}</span>
+    <button class="btn-edit alerts-refresh-btn" type="button" (click)="refreshStockAlerts()">Refresh</button>
+  </div>
+
+  <div class="alerts-list" aria-label="Recent stock alerts">
+    @for (alert of productService.recentStockAlerts(); track alert.id) {
+      <div class="alert-row">
+        <span class="status-badge" [class.is-out]="alert.kind === 'out'">
+          {{ alert.kind === 'out' ? 'Out of stock' : 'Low stock' }}
+        </span>
+        <div class="admin-row-info">
+          <span class="admin-row-name">{{ alert.label }}</span>
+          <small>Stock left: {{ alert.stock_after }} (threshold: {{ alert.threshold }})</small>
+        </div>
+        <span
+          class="status-badge"
+          [class.is-inactive]="alert.status === 'pending'"
+          [class.is-out]="alert.status === 'failed'"
+        >
+          {{ alert.status }}
+        </span>
+        <small class="alert-time">{{ alert.created_at | date: 'medium' }}</small>
+      </div>
+    } @empty {
+      <p class="admin-empty">No stock alerts recorded yet.</p>
+    }
+  </div>
 </section>

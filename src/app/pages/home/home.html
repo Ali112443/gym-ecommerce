@@ -84,7 +84,7 @@
           >
             {{ store.wishlist().includes(product.id) ? '♥' : '♡' }}</button
           ><button class="quick-add" [disabled]="product.stock < 1" (click)="store.addToCart(product)">
-            {{ product.stock > 0 ? 'QUICK ADD' : 'SOLD OUT' }} <span>＋</span>
+            {{ product.stock > 0 ? 'QUICK ADD' : 'OUT OF STOCK' }} <span>＋</span>
           </button>
         </div>
         <div class="product-meta">

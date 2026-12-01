@@ -1,19 +1,44 @@
-.page-content {
-  flex: 1;
-  min-width: 0;
-}
 :host {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg-page);
+  color: var(--ink);
 }
 
-main {
-  min-width: 0;
+.skip-link {
+  position: absolute;
+  top: -100px;
+  inset-inline-start: 1rem;
+  z-index: 200;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-ink);
+  color: var(--on-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
 }
+
+.skip-link:focus {
+  top: 0.75rem;
+}
+
 app-header {
   display: block;
   position: sticky;
   top: 0;
   z-index: 50;
+}
+
+.page-content {
+  flex: 1;
+  min-width: 0;
+  padding-block: 1.5rem 3.5rem;
+}
+
+@media (max-width: 768px) {
+  .page-content {
+    padding-block: 1rem 2.5rem;
+  }
 }
