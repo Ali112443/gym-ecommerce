@@ -30,7 +30,7 @@ Run through these steps once before pointing Vercel at `spider-staging`:
    - Ensure `spider_store_settings.whatsapp_number` and `contact_phone` contain neutral placeholders (`20XXXXXXXXXXX` or empty) rather than a personal phone number (`seed_demo.sql` sets this automatically).
 7. **Apply pending migrations & seed demo catalog:**
    - Ensure `supabase/migrations/20261201000400_admin_statistics_rpc.sql` and `20261201000500_low_stock_alerts.sql` are applied on `spider-staging`.
-   - Paste and run `supabase/demo/seed_demo.sql` in **SQL Editor** (seeds 10 apparel items, variants, 6 shipping areas, neutral payment instructions, and coupon `DEMO10`).
+   - Paste and run `supabase/demo/seed_demo.sql` in **SQL Editor** (seeds 20 apparel & accessory items, variants, 6 shipping areas, neutral payment instructions, and coupon `DEMO10`)—or run `supabase/demo/add_10_products.sql` if you only want to insert 10 extra products without touching store settings.
    - *(Optional)* Sign in at `/admin` and upload real apparel photos into the `product-images` Storage bucket for each seeded item.
 
 ---

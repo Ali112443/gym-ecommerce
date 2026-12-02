@@ -142,7 +142,7 @@ on conflict (code) do update set
   max_uses = excluded.max_uses,
   max_uses_per_user = excluded.max_uses_per_user;
 
--- 5. Demo Apparel Catalog (10 clothing products across 4 categories + variant stock)
+-- 5. Demo Apparel Catalog (20 clothing & accessory products + variant stock)
 -- Every item price (550–1,650 EGP) exceeds min_order_total (350 EGP) even after DEMO10.
 do $$
 declare
@@ -272,6 +272,126 @@ begin
           array['M', 'L', 'XL']::text[],
           '/images/product-placeholder.svg',
           14
+        ),
+        (
+          'Boxy Pique Polo Shirt',
+          'T-Shirts',
+          790.00::numeric(12,2),
+          null::numeric(12,2),
+          'New',
+          'Breathable 260 GSM cotton pique polo with concealed placket, structured collar, and relaxed boxy fit.',
+          array['Black', 'Off-White', 'Petrol']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          20
+        ),
+        (
+          'Seamless Raglan Training Tee',
+          'Activewear',
+          680.00::numeric(12,2),
+          null::numeric(12,2),
+          null,
+          'Engineered seamless knit tee with body-mapped ventilation zones for zero-chafe workouts.',
+          array['Charcoal', 'Petrol', 'Black']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          26
+        ),
+        (
+          'Thermal Waffle Henley Long-Sleeve',
+          'T-Shirts',
+          850.00::numeric(12,2),
+          950.00::numeric(12,2),
+          'Sale',
+          'Textured waffle-knit cotton Henley featuring matte tonal snaps and ribbed cuffs.',
+          array['Off-White', 'Charcoal', 'Black']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          17
+        ),
+        (
+          'Heavyweight Full-Zip Hoodie',
+          'Hoodies & Sweatshirts',
+          1390.00::numeric(12,2),
+          null::numeric(12,2),
+          'Best Seller',
+          '450 GSM brushed fleece zip-through hoodie with two-way metal zipper and reinforced seams.',
+          array['Black', 'Ash Grey', 'Slate']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          19
+        ),
+        (
+          'Mock-Neck Studio Crewneck',
+          'Hoodies & Sweatshirts',
+          1090.00::numeric(12,2),
+          null::numeric(12,2),
+          null,
+          'Clean raglan-sleeve sweatshirt with elevated mock-neck rib collar and soft loopback interior.',
+          array['Black', 'Off-White']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          15
+        ),
+        (
+          'Dual-Layer 5-Inch Running Shorts',
+          'Activewear',
+          820.00::numeric(12,2),
+          null::numeric(12,2),
+          'New',
+          'Ultralight outer shell paired with a supportive inner compression liner and bounce-free phone sleeve.',
+          array['Black', 'Petrol']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          23
+        ),
+        (
+          'Utility Ripstop Cargo Pants',
+          'Bottoms',
+          1280.00::numeric(12,2),
+          1450.00::numeric(12,2),
+          'Sale',
+          'Articulated-knee stretch cotton ripstop cargo pants with low-profile bellows pockets and toggle hems.',
+          array['Black', 'Slate', 'Charcoal']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          16
+        ),
+        (
+          'Wide-Leg Tailored Track Pants',
+          'Bottoms',
+          1120.00::numeric(12,2),
+          null::numeric(12,2),
+          null,
+          'Fluid heavyweight tricot track pants finished with pintuck front seams and zipped side pockets.',
+          array['Black', 'Petrol']::text[],
+          array['S', 'M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          18
+        ),
+        (
+          'Insulated Quilted Training Gilet',
+          'Outerwear',
+          1550.00::numeric(12,2),
+          null::numeric(12,2),
+          'New',
+          'Lightweight recycled-fill quilted vest with matte water-resistant shell and fleece-lined hand pockets.',
+          array['Black', 'Charcoal']::text[],
+          array['M', 'L', 'XL']::text[],
+          '/images/product-placeholder.svg',
+          12
+        ),
+        (
+          'Structured 6-Panel Performance Cap',
+          'Accessories',
+          590.00::numeric(12,2),
+          null::numeric(12,2),
+          null,
+          'Laser-perforated water-repellent technical cap with internal sweatband and matte metal strap closure.',
+          array['Black', 'Slate', 'Off-White']::text[],
+          array['One Size']::text[],
+          '/images/product-placeholder.svg',
+          30
         )
     ) as t(name, category, price, old_price, badge, description, colors, sizes, placeholder_image, default_stock)
   loop
