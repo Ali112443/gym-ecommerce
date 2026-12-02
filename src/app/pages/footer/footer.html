@@ -1,34 +1,109 @@
 <footer class="footer">
   <div class="container">
-    <div class="footer-top">
-      <div class="footer-brand-block">
-        <a routerLink="/" class="brand">
+    <div class="footer-grid">
+      <!-- Column 1: Brand -->
+      <div class="footer-brand-col">
+        <a routerLink="/" class="brand" [attr.aria-label]="storeConfig.storeName() + ' home'">
           @if (storeConfig.config()?.logo_url) {
-            <img class="footer-logo" [src]="storeConfig.config()?.logo_url" [alt]="storeConfig.storeName()" loading="lazy" />
+            <img
+              class="footer-logo"
+              [src]="storeConfig.config()?.logo_url"
+              [alt]="storeConfig.storeName()"
+              width="26"
+              height="26"
+              loading="lazy"
+            />
           }
           <span class="brand-name">{{ storeConfig.storeName() }}</span>
         </a>
-        @if (storeConfig.config()?.contact_email) {
-          <small class="brand-email">{{ storeConfig.config()?.contact_email }}</small>
+
+        <p class="brand-bio">
+          Considered everyday essentials and durable training pieces built for comfort, fit, and longevity.
+        </p>
+
+        @if (contactEmail(); as email) {
+          <a class="contact-link" [href]="'mailto:' + email">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+            </svg>
+            <span>{{ email }}</span>
+          </a>
         }
       </div>
 
-      <nav class="footer-nav" aria-label="Footer">
-        <a routerLink="/products">Shop</a>
-        <a routerLink="/orders">My orders</a>
-        <a routerLink="/wishlist">Wishlist</a>
-        <a routerLink="/cart">Cart</a>
-        <span class="divider" aria-hidden="true"></span>
-        <a href="#">Privacy</a>
-        <a href="#">Terms</a>
-        <a href="#">Contact</a>
+      <!-- Column 2: Shop -->
+      <nav class="footer-col" aria-label="Shop links">
+        <h2 class="col-title">Shop</h2>
+        <a routerLink="/products">All collection</a>
+        @for (cat of categories(); track cat) {
+          <a routerLink="/products" [queryParams]="{ q: cat }">{{ cat }}</a>
+        }
       </nav>
+
+      <!-- Column 3: Account -->
+      <nav class="footer-col" aria-label="Account links">
+        <h2 class="col-title">Account</h2>
+        <a routerLink="/profile">My account</a>
+        <a routerLink="/orders">Order history</a>
+        <a routerLink="/wishlist">Wishlist</a>
+        @if (auth.isLoggedIn()) {
+          <button type="button" class="footer-link-btn" (click)="auth.signOut()">Sign out</button>
+        } @else {
+          <a routerLink="/sign-in">Sign in</a>
+        }
+      </nav>
+
+      <!-- Column 4: Assurance -->
+      @if (assuranceItems().length) {
+        <div class="footer-col">
+          <h2 class="col-title">Assurance</h2>
+          <ul class="assurance-list">
+            @for (item of assuranceItems(); track item) {
+              <li>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>{{ item }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+      }
     </div>
 
     <div class="footer-bottom">
-      <p>&copy; 2026 {{ storeConfig.storeName() }}. All rights reserved.</p>
-      @if (storeConfig.config()?.whatsapp_number || storeConfig.config()?.contact_phone) {
-        <p class="contact-meta">{{ storeConfig.config()?.whatsapp_number || storeConfig.config()?.contact_phone }}</p>
+      <p class="copyright">&copy; {{ currentYear }} {{ storeConfig.storeName() }}. All rights reserved.</p>
+
+      @if (storeConfig.currencyCode() || paymentLabels().length) {
+        <div class="footer-badges" aria-label="Accepted payment methods">
+          @if (storeConfig.currencyCode(); as cur) {
+            <span class="pay-pill is-currency">{{ cur }}</span>
+          }
+          @for (label of paymentLabels(); track label) {
+            <span class="pay-pill">{{ label }}</span>
+          }
+        </div>
       }
     </div>
   </div>

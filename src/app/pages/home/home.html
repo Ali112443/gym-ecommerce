@@ -1,3 +1,97 @@
+@if (!catalogOnly()) {
+  @let cfg = storeConfig.config();
+  @let threshold = cfg?.free_shipping_threshold ?? 0;
+  @let methods = cfg?.payment_methods ?? [];
+  @let activeAreas = storeConfig.areas().filter((a) => a.active);
+
+  <section class="hero-banner" aria-label="Featured banner">
+    <div class="hero-spotlight" aria-hidden="true"></div>
+    <div class="hero-atmosphere" aria-hidden="true"></div>
+    <div class="hero-grain" aria-hidden="true"></div>
+
+    <div class="hero-main">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <span class="hero-eyebrow">
+            <span class="hero-eyebrow-rule" aria-hidden="true"></span>
+            {{ storeConfig.storeName() }} Collection
+          </span>
+          <h1>Considered essentials, built to move with you.</h1>
+          <p>Discover the perfect blend of clean tailoring, everyday comfort, and durable performance fabrics.</p>
+          <div class="hero-actions">
+            <a routerLink="/products" class="ui-btn hero-btn-primary">
+              <span>Shop collection</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+                <path d="m12 5 7 7-7 7"></path>
+              </svg>
+            </a>
+            <a href="#collection" class="ui-btn hero-btn-secondary">
+              <span>Browse arrivals</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"></path>
+                <path d="m12 5 7 7-7 7"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-bottom">
+      <div class="hero-scroll-wrap">
+        <a href="#collection" class="hero-scroll-cue" aria-label="Scroll to collection">
+          <span>Scroll</span>
+          <span class="hero-scroll-line" aria-hidden="true"></span>
+        </a>
+      </div>
+
+      @if (threshold > 0 || methods.length || activeAreas.length) {
+        <div class="hero-trust-strip" aria-label="Store highlights">
+          <div class="container hero-trust-inner">
+            @if (threshold > 0) {
+              <div class="hero-trust-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"></path>
+                  <path d="M15 18H9"></path>
+                  <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"></path>
+                  <circle cx="17" cy="18" r="2"></circle>
+                  <circle cx="7" cy="18" r="2"></circle>
+                </svg>
+                <span>Free shipping over {{ storeConfig.currencyCode() ? storeConfig.currencyCode() + ' ' : '' }}{{ threshold | number: '1.0-0' }}</span>
+              </div>
+            }
+
+            @if (methods.length) {
+              <div class="hero-trust-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="20" height="14" x="2" y="5" rx="2"></rect>
+                  <line x1="2" x2="22" y1="10" y2="10"></line>
+                </svg>
+                <span>
+                  @for (m of methods; track m; let last = $last) {
+                    {{ m === 'cash_on_delivery' ? 'Cash on delivery' : m === 'instapay' ? 'InstaPay' : 'Vodafone Cash' }}{{ !last ? ' · ' : '' }}
+                  }
+                </span>
+              </div>
+            }
+
+            @if (activeAreas.length) {
+              <div class="hero-trust-item">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                <span>Delivery across {{ activeAreas.length }} {{ activeAreas.length === 1 ? 'area' : 'areas' }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+}
+
 <div class="container storefront-page">
   @if (catalogOnly()) {
     <nav class="breadcrumbs" aria-label="Breadcrumb">
@@ -5,52 +99,26 @@
       <span aria-hidden="true">/</span>
       <span class="crumb-current">Shop</span>
     </nav>
-  } @else {
-    <section class="ui-card hero-card">
-      <div class="hero-copy">
-        <span class="ui-badge">
-          <span class="ui-badge-dot"></span>
-          {{ storeConfig.storeName() }} Collection
-        </span>
-        <h1>Considered essentials, built to move with you.</h1>
-        <p>Discover the perfect blend of clean tailoring, everyday comfort, and durable performance fabrics.</p>
-        <div class="hero-actions">
-          <a routerLink="/products" class="ui-btn ui-btn-primary">Shop collection</a>
-          <a href="#collection" class="ui-btn ui-btn-secondary">Browse arrivals</a>
-        </div>
+  } @else if (productService.categories().length) {
+    <section class="category-entry" aria-label="Shop by category">
+      <div class="section-head">
+        <h2>Shop by Category</h2>
+        <a routerLink="/products" class="ui-link">View all</a>
       </div>
-
-      <div class="hero-media">
-        <img
-          src="/images/auth.png"
-          alt="Training apparel and studio equipment"
-          width="640"
-          height="480"
-        />
+      <div class="category-cards">
+        @for (cat of productService.categories(); track cat) {
+          <button
+            type="button"
+            class="ui-card category-tile"
+            [class.is-active]="category() === cat"
+            (click)="setCategory(cat)"
+          >
+            <strong>{{ cat }}</strong>
+            <span>Explore &rarr;</span>
+          </button>
+        }
       </div>
     </section>
-
-    @if (productService.categories().length) {
-      <section class="category-entry" aria-label="Shop by category">
-        <div class="section-head">
-          <h2>Shop by Category</h2>
-          <a routerLink="/products" class="ui-link">View all</a>
-        </div>
-        <div class="category-cards">
-          @for (cat of productService.categories(); track cat) {
-            <button
-              type="button"
-              class="ui-card category-tile"
-              [class.is-active]="category() === cat"
-              (click)="setCategory(cat)"
-            >
-              <strong>{{ cat }}</strong>
-              <span>Explore &rarr;</span>
-            </button>
-          }
-        </div>
-      </section>
-    }
   }
 
   <section class="catalog-section" id="collection" aria-label="Product catalog">
@@ -260,19 +328,69 @@
   </section>
 
   @if (!catalogOnly()) {
-    <section class="pillars-grid" aria-label="Store highlights">
-      <article class="ui-card pillar-card">
-        <strong>Made to Move</strong>
-        <p>Thoughtful silhouettes and breathable fabrics built for daily wear.</p>
-      </article>
-      <article class="ui-card pillar-card">
-        <strong>Quality, Always</strong>
-        <p>Clean stitching and durable materials designed for the long run.</p>
-      </article>
-      <article class="ui-card pillar-card">
-        <strong>Transparent Checkout</strong>
-        <p>Server-verified totals and clear delivery fees by area at checkout.</p>
-      </article>
+    <section class="standards-section" aria-label="Store highlights">
+      <div class="standards-head">
+        <div>
+          <span class="standards-eyebrow">The Standard</span>
+          <h2>Designed for Daily Discipline</h2>
+        </div>
+        <p>Every piece is engineered around fit, fabric longevity, and a transparent checkout experience.</p>
+      </div>
+
+      <div class="pillars-grid">
+        <article class="ui-card pillar-card">
+          <div class="pillar-top">
+            <span class="pillar-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
+              </svg>
+            </span>
+            <span class="pillar-num">01</span>
+          </div>
+          <strong>Made to Move</strong>
+          <p>Thoughtful silhouettes and breathable technical fabrics built for training and everyday wear.</p>
+        </article>
+
+        <article class="ui-card pillar-card">
+          <div class="pillar-top">
+            <span class="pillar-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+            </span>
+            <span class="pillar-num">02</span>
+          </div>
+          <strong>Quality, Always</strong>
+          <p>Reinforced seams, colorfast finishes, and durable materials designed to hold their shape.</p>
+        </article>
+
+        <article class="ui-card pillar-card">
+          <div class="pillar-top">
+            <span class="pillar-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="20" height="14" x="2" y="5" rx="2"></rect>
+                <line x1="2" y1="10" x2="22" y2="10"></line>
+              </svg>
+            </span>
+            <span class="pillar-num">03</span>
+          </div>
+          <strong>Transparent Checkout</strong>
+          <p>Server-verified totals, real-time stock reservation, and clear area-based delivery fees.</p>
+        </article>
+      </div>
+
+      <div class="ui-card-ink editorial-cta">
+        <div class="cta-copy">
+          <span class="cta-eyebrow">{{ storeConfig.storeName() }}</span>
+          <h3>Ready to elevate your rotation?</h3>
+          <p>Browse our full catalog or check live status updates on existing orders.</p>
+        </div>
+        <div class="cta-buttons">
+          <a routerLink="/products" class="ui-btn hero-btn-primary">Explore full catalog</a>
+          <a routerLink="/orders" class="ui-btn hero-btn-secondary">Track orders</a>
+        </div>
+      </div>
     </section>
   }
 </div>

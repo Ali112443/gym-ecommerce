@@ -81,6 +81,16 @@
   --footer-muted: var(--text-secondary);
   --footer-border: var(--border);
 
+  /* Hero overlay tokens (consistent light-on-dark across light & dark themes) */
+  --hero-fg: #ffffff;
+  --hero-fg-muted: rgba(255, 255, 255, 0.84);
+  --hero-border: rgba(255, 255, 255, 0.26);
+  --hero-divider: rgba(255, 255, 255, 0.16);
+  --hero-glass: rgba(255, 255, 255, 0.1);
+  --hero-glass-hover: rgba(255, 255, 255, 0.18);
+  --hero-bar-bg: rgba(10, 14, 16, 0.72);
+  --hero-focus-ring: 0 0 0 2px rgba(10, 14, 16, 0.9), 0 0 0 4px #ffffff;
+
   /* Radii, shadows & layout metrics */
   --radius-xs: 6px;
   --radius-sm: 8px;
@@ -142,7 +152,7 @@ html.dark {
   --header-bg: rgba(14, 14, 16, 0.92);
   --header-text: var(--ink);
   --header-border: var(--border);
-  --footer-bg: var(--surface);
+  --footer-bg: var(--bg-page);
   --footer-text: var(--ink);
   --footer-muted: var(--text-secondary);
   --footer-border: var(--border);

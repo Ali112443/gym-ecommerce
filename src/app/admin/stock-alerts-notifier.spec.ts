@@ -76,7 +76,7 @@ describe('Low-stock alert notifiers & load-test fixture pricing', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://graph.facebook.com/v23.0/10987654321/messages');
     expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe('Bearer EAAG_TEST_TOKEN');
-    expect(normalizeWhatsappNumber('01068727501')).toBe('201068727501');
+    expect(normalizeWhatsappNumber('01001234567')).toBe('201001234567');
     const body = JSON.parse(String(calls[0].init?.body));
     expect(body).toEqual({
       messaging_product: 'whatsapp',
