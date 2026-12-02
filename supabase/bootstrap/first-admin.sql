@@ -6,7 +6,7 @@
 
 do $bootstrap$
 declare
-  v_admin_email text := 'emaraaali5@gmail.com'; 
+  v_admin_email text := 'REPLACE_WITH_ADMIN_EMAIL';
   v_user_id uuid;
 begin
   if v_admin_email = 'REPLACE_WITH_ADMIN_EMAIL'
