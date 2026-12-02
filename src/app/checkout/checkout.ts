@@ -8,7 +8,10 @@ import { PaymentMethod, StoreConfigService } from '../store-config.service';
 import { environment } from '../../environments/environment';
 
 function normalizeWhatsappRecipient(raw: string | null | undefined): string {
-  const digits = (raw ?? '').replace(/\D/g, '');
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed || /x{2,}/i.test(trimmed)) return '';
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 10) return '';
   if (/^01[0125]\d{8}$/.test(digits)) return `2${digits}`;
   if (digits.startsWith('00')) return digits.slice(2);
   return digits;
@@ -109,7 +112,7 @@ export class Checkout implements OnInit {
         order.currencyCode || this.storeConfig.currencyCode(),
       );
       const whatsappNumber = normalizeWhatsappRecipient(
-        environment.whatsappNumber || this.storeConfig.config()?.whatsapp_number,
+        this.storeConfig.config()?.whatsapp_number || environment.whatsappNumber,
       );
       if (whatsappNumber) {
         const whatsappMessage = `Order number: ${order.id}\n${orderMessage}`;

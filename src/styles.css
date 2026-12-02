@@ -108,6 +108,7 @@
 
   --container: 1200px;
   --header-height: 72px;
+  --demo-banner-offset: 0px;
   --tap-min: 44px;
 }
 

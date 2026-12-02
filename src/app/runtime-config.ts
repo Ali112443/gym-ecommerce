@@ -3,6 +3,7 @@ import { environment } from '../environments/environment';
 export interface RuntimeConfig {
   supabaseUrl: string;
   supabasePublishableKey: string;
+  demoMode?: boolean;
 }
 
 const PLACEHOLDER_PREFIX = 'REPLACE_WITH_';
@@ -127,7 +128,11 @@ export function validateRuntimeConfig(
     };
   }
 
-  return { config: { supabaseUrl: url, supabasePublishableKey: key }, error: null };
+  const resolved: RuntimeConfig = { supabaseUrl: url, supabasePublishableKey: key };
+  if (candidate?.['demoMode'] === true) {
+    resolved.demoMode = true;
+  }
+  return { config: resolved, error: null };
 }
 
 /**
@@ -168,4 +173,8 @@ export function getRuntimeConfig(): RuntimeConfig {
 
 export function getRuntimeConfigError(): string | null {
   return configError;
+}
+
+export function isDemoMode(): boolean {
+  return resolvedConfig?.demoMode === true;
 }

@@ -4,7 +4,7 @@
 
 :host(.is-home-overlay) {
   position: fixed;
-  top: 0;
+  top: var(--demo-banner-offset, 0px);
   inset-inline: 0;
   z-index: 50;
 }

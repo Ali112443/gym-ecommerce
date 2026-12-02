@@ -53,3 +53,5 @@ __screenshots__/
 Thumbs.db
 load-tests/.session-cache.json
 backups/load-tests/.session-cache.json
+/backups/
+design/

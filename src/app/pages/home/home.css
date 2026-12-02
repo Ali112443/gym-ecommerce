@@ -21,7 +21,7 @@
 .hero-banner {
   position: relative;
   width: 100%;
-  min-height: 100svh;
+  min-height: calc(100svh - var(--demo-banner-offset, 0px));
   margin-top: -1.5rem;
   margin-bottom: 2.25rem;
   display: flex;

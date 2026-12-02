@@ -25,3 +25,6 @@ file_size_limit = "5MiB"
 enabled = true
 site_url = "http://localhost:4200"
 additional_redirect_urls = ["http://localhost:4200/**"]
+
+[functions.notify-stock-alert]
+verify_jwt = false

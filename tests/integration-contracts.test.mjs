@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { profileResult, signupResult } from '../src/app/auth-flow.mjs';
-import { buildCreateOrderArgs, checkoutErrorMessage, orderRecordFromRpc } from '../src/app/checkout-contract.mjs';
+import { applyOutOfStockToCart, buildCreateOrderArgs, checkoutErrorMessage, isAvailabilityError, orderRecordFromRpc, parseOutOfStockVariantId } from '../src/app/checkout-contract.mjs';
 import { mapProductRow } from '../src/app/product-mapper.mjs';
 
 test('signup distinguishes a confirmed session from email confirmation required', () => {
@@ -45,6 +45,62 @@ test('checkout RPC errors are converted into actionable customer messages', () =
   assert.match(checkoutErrorMessage({ message: 'Insufficient variant stock' }), /not enough stock/i);
   assert.match(checkoutErrorMessage({ message: 'Coupon invalid or expired' }), /coupon is invalid/i);
   assert.match(checkoutErrorMessage({ code: '28000', message: 'Authentication required' }), /session has expired/i);
+  assert.equal(parseOutOfStockVariantId({ message: 'OUT_OF_STOCK:42' }), 42);
+  assert.equal(parseOutOfStockVariantId({ message: 'OUT_OF_STOCK:0' }), null);
+  assert.equal(parseOutOfStockVariantId({ message: 'OUT_OF_STOCK:-5' }), null);
+  assert.equal(parseOutOfStockVariantId({ message: 'OUT_OF_STOCK:abc' }), null);
+  assert.equal(parseOutOfStockVariantId({ message: 'OUT_OF_STOCK:12abc' }), null);
+  assert.equal(parseOutOfStockVariantId({ message: 'OUT_OF_STOCK:' }), null);
+  assert.equal(parseOutOfStockVariantId({ message: 'Other error' }), null);
+  const cart = [
+    {
+      product: { id: 4, name: 'Iron Classic Tee', variants: [{ id: 42, size: 'M', color: 'Black', stock: 5, active: true, available: true }] },
+      size: 'M',
+      color: 'Black',
+      quantity: 4,
+    },
+    {
+      product: { id: 5, name: 'Apex Hoodie', variants: [{ id: 99, size: 'L', color: 'Grey', stock: 3, active: true, available: true }] },
+      size: 'L',
+      color: 'Grey',
+      quantity: 1,
+    },
+  ];
+  assert.equal(
+    checkoutErrorMessage({ message: 'OUT_OF_STOCK:42' }, cart),
+    'Sorry, Iron Classic Tee (M/Black) is out of stock.',
+  );
+  assert.equal(
+    checkoutErrorMessage({ message: 'OUT_OF_STOCK:999' }, cart),
+    'Sorry, one of the items in your cart is out of stock.',
+  );
+
+  const partial = applyOutOfStockToCart(cart, 42, 2);
+  assert.equal(partial.message, 'Only 2 left of Iron Classic Tee (M/Black). We updated your cart.');
+  assert.equal(partial.cart.length, 2);
+  assert.equal(partial.cart[0].quantity, 2);
+  assert.equal(partial.cart[0].product.variants[0].stock, 2);
+  assert.equal(partial.cart[1].quantity, 1);
+
+  const zeroStock = applyOutOfStockToCart(cart, 42, 0);
+  assert.equal(zeroStock.message, 'Sorry, Iron Classic Tee (M/Black) is out of stock.');
+  assert.equal(zeroStock.cart.length, 1);
+  assert.equal(zeroStock.cart[0].product.id, 5);
+
+  assert.equal(isAvailabilityError({ message: 'Variant unavailable' }), true);
+  assert.equal(isAvailabilityError({ message: 'Product unavailable' }), true);
+  assert.equal(isAvailabilityError({ message: 'Coupon invalid or expired' }), false);
+  assert.equal(
+    checkoutErrorMessage({ message: 'Variant unavailable' }, [cart[0]]),
+    'Sorry, Iron Classic Tee (M/Black) is no longer available.',
+  );
+  assert.equal(
+    checkoutErrorMessage({ message: 'Product unavailable' }, [
+      { ...cart[0], product: { ...cart[0].product, active: false } },
+      cart[1],
+    ]),
+    'Sorry, Iron Classic Tee is no longer available.',
+  );
 });
 
 // ── Governorate / shipping area helpers ────────────────────────────────────────────────
@@ -86,8 +142,10 @@ test('canonical SQL create_order enforces jsonb_typeof checks on cart line field
     resolve(process.cwd(), 'supabase/canonical/migrations/20261124000100_canonical_schema.sql'),
     'utf8',
   );
-  assert.match(sql, /jsonb_typeof\(item->'size'\)\s+is\s+distinct\s+from\s+'string'/i);
-  assert.match(sql, /jsonb_typeof\(item->'color'\)\s+is\s+distinct\s+from\s+'string'/i);
-  assert.match(sql, /jsonb_typeof\(item->'product_id'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
-  assert.match(sql, /jsonb_typeof\(item->'quantity'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
+  assert.match(sql, /jsonb_typeof\(v_item->'size'\)\s+is\s+distinct\s+from\s+'string'/i);
+  assert.match(sql, /jsonb_typeof\(v_item->'color'\)\s+is\s+distinct\s+from\s+'string'/i);
+  assert.match(sql, /jsonb_typeof\(v_item->'product_id'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
+  assert.match(sql, /jsonb_typeof\(v_item->'quantity'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
+  assert.match(sql, /OUT_OF_STOCK:/);
+  assert.match(sql, /product_variants_stock_nonnegative/);
 });

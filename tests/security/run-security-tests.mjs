@@ -125,6 +125,8 @@ try {
     'orders',
     'coupon_redemptions',
     'admin_audit_log',
+    'stock_alert_settings',
+    'stock_alerts',
   ];
 
   for (const role of [
@@ -165,6 +167,25 @@ try {
   await tracker.expectRejected('2.RPC/PrivEsc', 'customer1 spider_admin_dashboard', () =>
     customer1.client.rpc('spider_admin_dashboard', { p_low_stock_threshold: 5 }),
   );
+  const statsFrom = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const statsTo = new Date().toISOString();
+  await tracker.expectRejected('2.RPC/PrivEsc', 'anon spider_admin_statistics', () =>
+    anon.rpc('spider_admin_statistics', { p_from: statsFrom, p_to: statsTo }),
+  );
+  await tracker.expectRejected('2.RPC/PrivEsc', 'customer1 spider_admin_statistics', () =>
+    customer1.client.rpc('spider_admin_statistics', { p_from: statsFrom, p_to: statsTo }),
+  );
+  const adminStatsRes = await admin.client.rpc('spider_admin_statistics', {
+    p_from: statsFrom,
+    p_to: statsTo,
+  });
+  tracker.record(
+    '2.RPC/PrivEsc',
+    'admin spider_admin_statistics succeeds',
+    !adminStatsRes.error && Boolean(adminStatsRes.data?.current) && Boolean(adminStatsRes.data?.previous) && Array.isArray(adminStatsRes.data?.low_stock),
+    'current + previous + low_stock',
+    adminStatsRes.error ? adminStatsRes.error.message : 'valid statistics jsonb',
+  );
   await tracker.expectRejected('2.RPC/PrivEsc', 'customer1 admin_set_user_role(self -> admin)', () =>
     customer1.client.rpc('admin_set_user_role', { p_user_id: customer1.user.id, p_role: 'admin' }),
   );
@@ -196,6 +217,21 @@ try {
   );
   await tracker.expectRejected('3.IDOR', 'customer1 read admin_audit_log', () =>
     customer1.client.from('admin_audit_log').select('*').limit(5),
+  );
+  await tracker.expectRejected('3.IDOR', 'anon read stock_alerts', () =>
+    anon.from('stock_alerts').select('*').limit(5),
+  );
+  await tracker.expectRejected('3.IDOR', 'customer1 read stock_alerts', () =>
+    customer1.client.from('stock_alerts').select('*').limit(5),
+  );
+  await tracker.expectRejected('3.IDOR', 'anon read stock_alert_settings', () =>
+    anon.from('stock_alert_settings').select('*').limit(1),
+  );
+  await tracker.expectRejected('3.IDOR', 'customer1 read stock_alert_settings', () =>
+    customer1.client.from('stock_alert_settings').select('*').limit(1),
+  );
+  await tracker.expectRejected('3.IDOR', 'anon read product_variants.low_stock_threshold', () =>
+    anon.from('product_variants').select('low_stock_threshold').limit(1),
   );
   await tracker.expectRejected('3.IDOR', 'anon read product_reviews.user_id', () =>
     anon.from('product_reviews').select('user_id').limit(1),

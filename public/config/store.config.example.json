@@ -1,4 +1,5 @@
 {
-  "supabaseUrl": "https://impwuikkkzjagpqmnuhp.supabase.co",
-  "supabasePublishableKey": "sb_publishable_tRBS8aM1SFkJDGIjwaSGMQ_7919ckmc"
+  "supabaseUrl": "REPLACE_WITH_SUPABASE_URL",
+  "supabasePublishableKey": "REPLACE_WITH_SUPABASE_PUBLISHABLE_KEY",
+  "demoMode": false
 }

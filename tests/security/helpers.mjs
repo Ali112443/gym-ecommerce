@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { signInWithSessionCache } from '../../load-tests/fixtures.mjs';
 
 export function loadStagingEnv() {
   const url = process.env.SUPABASE_URL?.trim();
@@ -29,14 +30,15 @@ export function loadStagingEnv() {
 export async function createRoleClients(env) {
   const opts = { auth: { persistSession: false, autoRefreshToken: false } };
   const anon = createClient(env.url, env.anonKey, opts);
+  const cfg = { url: env.url, anonKey: env.anonKey };
 
   async function signIn(email, password, label) {
-    const client = createClient(env.url, env.anonKey, opts);
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
-    if (error || !data.session) {
-      throw new Error(`Failed to sign in ${label} (${email}): ${error?.message ?? 'no session'}`);
+    try {
+      const cached = await signInWithSessionCache(cfg, email, password);
+      return { client: cached.client, user: cached.user, token: cached.accessToken };
+    } catch (err) {
+      throw new Error(`Failed to sign in ${label} (${email}): ${err instanceof Error ? err.message : String(err)}`);
     }
-    return { client, user: data.user, token: data.session.access_token };
   }
 
   const customer1 = await signIn(env.c1Email, env.c1Pass, 'customer1');
@@ -63,6 +65,17 @@ export class ResultTracker {
     console.log(`[${icon}] ${category} :: ${name} | expected: ${expected} | actual: ${String(actual).slice(0, 120)}`);
   }
 
+    async expectRlsError(category, name, fn) {
+    const { error } = await fn();
+    const ok = error?.code === '42501';
+    this.record(category, name, ok, 'error 42501', error ? `${error.code} ${error.message}` : 'no error');
+  }
+
+  async expectNoRows(category, name, fn) {
+    const { data, error } = await fn(); // لازم fn تنتهي بـ .select()
+    const ok = !error && Array.isArray(data) && data.length === 0;
+    this.record(category, name, ok, '0 rows, no error', error ? error.message : `${data?.length} rows`);
+  }
   async expectRejected(category, name, fn, expected = 'rejected / error / 0 rows') {
     try {
       const res = await fn();
