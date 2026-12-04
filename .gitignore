@@ -15,6 +15,9 @@ yarn-debug.log*
 yarn-error.log*
 
 # Environment variables, credentials, keys & runtime store config
+.agents/
+*mcp_config.json
+mcp_oauth_tokens.json
 .env
 .env.*
 **/.env

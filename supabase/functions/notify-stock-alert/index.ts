@@ -28,7 +28,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(405, { ok: false, error: 'Method not allowed' });
   }
 
-  const expectedSecret = Deno.env.get('WEBHOOK_SECRET') ?? '';
+  const expectedSecret = (Deno.env.get('WEBHOOK_SECRET') ?? '').trim();
+  if (expectedSecret.length < 32) {
+    return jsonResponse(500, { ok: false, error: 'Webhook authentication is not configured securely' });
+  }
   const providedSecret = req.headers.get('x-webhook-secret') ?? '';
   if (!constantTimeEqual(providedSecret, expectedSecret)) {
     return jsonResponse(401, { ok: false, error: 'Unauthorized' });
@@ -64,7 +67,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (readErr) {
-    return jsonResponse(500, { ok: false, error: `Failed to load stock_alert: ${readErr.message}` });
+    return jsonResponse(500, { ok: false, error: 'Failed to load stock alert record' });
   }
   if (!alertRow) {
     return jsonResponse(404, { ok: false, error: 'Stock alert not found' });

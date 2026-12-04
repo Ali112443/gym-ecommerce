@@ -18,6 +18,8 @@ private router = inject(Router);
 
   // الـ guards بتستنى الـ promise ده، عشان الـ refresh ميطردكش قبل ما الـ session تتقرا
   readonly ready: Promise<void>;
+  private inFlightProfileUserId: string | null = null;
+  private inFlightProfilePromise: Promise<void> | null = null;
 
   constructor() {
     this.ready = this.init();
@@ -45,27 +47,43 @@ private router = inject(Router);
   }
 
   private async applyUser(user: User | null) {
-    if (user && this.user()?.id === user.id && !this.roleLoading() && (this.role() || this.profileError())) return;
+    if (user && this.user()?.id === user.id) {
+      if (this.inFlightProfilePromise && this.inFlightProfileUserId === user.id) {
+        return this.inFlightProfilePromise;
+      }
+      if (!this.roleLoading() && (this.role() || this.profileError())) return;
+    }
     this.user.set(user);
     this.profileError.set('');
     if (!user) {
+      this.inFlightProfileUserId = null;
+      this.inFlightProfilePromise = null;
       this.role.set(null);
       this.roleLoading.set(false);
       return;
     }
     this.role.set(null);
     this.roleLoading.set(true);
-    try {
-      const result = await this.supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      const profile = profileResult(result);
-      this.role.set(profile.role);
-      this.profileError.set(profile.error ?? '');
-    } catch (error) {
-      this.role.set(null);
-      this.profileError.set(error instanceof Error ? error.message : 'Could not load your account profile.');
-    } finally {
-      this.roleLoading.set(false);
-    }
+    this.inFlightProfileUserId = user.id;
+    const req = (async () => {
+      try {
+        const result = await this.supabase.from('profiles').select('role').eq('id', user.id).maybeSingle();
+        const profile = profileResult(result);
+        this.role.set(profile.role);
+        this.profileError.set(profile.error ?? '');
+      } catch (error) {
+        this.role.set(null);
+        this.profileError.set(error instanceof Error ? error.message : 'Could not load your account profile.');
+      } finally {
+        this.roleLoading.set(false);
+        if (this.inFlightProfileUserId === user.id) {
+          this.inFlightProfileUserId = null;
+          this.inFlightProfilePromise = null;
+        }
+      }
+    })();
+    this.inFlightProfilePromise = req;
+    return req;
   }
 
   private friendlyAuthError(error: { message?: string; status?: number } | null | undefined, mode: 'sign-in' | 'sign-up' | 'reset'): string {

@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
-import { Auth } from './auth/auth';
 import { adminGuard, authGuard } from './auth.guard';
+
+const loadAuth = () => import('./auth/auth').then((module) => module.Auth);
+
 export const routes: Routes = [
   {
     path: '',
@@ -41,10 +43,10 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./orders/orders').then((module) => module.Orders),
   },
-  { path: 'sign-in', component: Auth, data: { register: false, mode: 'sign-in' } },
-  { path: 'sign-up', component: Auth, data: { register: true, mode: 'sign-up' } },
-  { path: 'forgot-password', component: Auth, data: { mode: 'forgot' } },
-  { path: 'reset-password', component: Auth, data: { mode: 'reset' } },
+  { path: 'sign-in', loadComponent: loadAuth, data: { register: false, mode: 'sign-in' } },
+  { path: 'sign-up', loadComponent: loadAuth, data: { register: true, mode: 'sign-up' } },
+  { path: 'forgot-password', loadComponent: loadAuth, data: { mode: 'forgot' } },
+  { path: 'reset-password', loadComponent: loadAuth, data: { mode: 'reset' } },
 {
   path: 'admin',
   canActivate: [adminGuard],

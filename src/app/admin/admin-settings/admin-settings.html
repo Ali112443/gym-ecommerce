@@ -309,4 +309,203 @@
       }
     </div>
   </section>
+
+  <!-- Create Bundle Section -->
+  <section class="ui-card panel" id="create-bundle">
+    <div class="section-head">
+      <h2>Create Bundle</h2>
+      <p class="section-desc">Combine 2 or more products into a single discounted bundle pack published directly to your storefront.</p>
+    </div>
+
+    <div class="bundle-picker">
+      <span class="ui-label">Select products to include ({{ selectedBundleIds().length }} selected)</span>
+      <div class="bundle-product-grid">
+        @for (item of selectableBundleProducts(); track item.id) {
+          <label class="bundle-option" [class.is-selected]="isInBundle(item.id)">
+            <input
+              type="checkbox"
+              [checked]="isInBundle(item.id)"
+              (change)="toggleBundleProduct(item.id)"
+            />
+            <img [src]="item.image" [alt]="item.name" width="44" height="55" loading="lazy" />
+            <span class="bundle-option-meta">
+              <strong>{{ item.name }}</strong>
+              <small>{{ settings.currencyCode() }} {{ item.price | number }}</small>
+            </span>
+          </label>
+        }
+      </div>
+    </div>
+
+    @if (selectedBundleIds().length >= 2) {
+      <div class="promo-summary">
+        <div class="promo-summary-row">
+          <span>Combined regular value: <strong>{{ settings.currencyCode() }} {{ bundleRegularTotal() | number }}</strong></span>
+          @if (bundleSavingsPercent() > 0) {
+            <span class="ui-badge is-alert">Save {{ bundleSavingsPercent() }}%</span>
+          }
+        </div>
+        <div class="preset-chips">
+          <span class="ui-help">Quick bundle discount:</span>
+          @for (pct of discountPresets; track pct) {
+            <button type="button" class="chip-btn" (click)="applyBundleDiscountPreset(pct)">-{{ pct }}%</button>
+          }
+        </div>
+      </div>
+    }
+
+    <form [formGroup]="bundleForm" (ngSubmit)="createBundle()" class="grid align-end">
+      <label class="ui-field">
+        <span class="ui-label">Bundle name</span>
+        <input class="ui-input" formControlName="name" maxlength="160" placeholder="e.g. Gym Starter 3-Pack" />
+      </label>
+      <label class="ui-field">
+        <span class="ui-label">Bundle price ({{ settings.currencyCode() || 'EGP' }})</span>
+        <input class="ui-input" type="number" min="1" step="1" formControlName="price" />
+      </label>
+      <label class="ui-field">
+        <span class="ui-label">Initial stock per size</span>
+        <input class="ui-input" type="number" min="1" max="1000" step="1" formControlName="stock" />
+      </label>
+      <label class="ui-field">
+        <span class="ui-label">Description (optional)</span>
+        <input class="ui-input" formControlName="description" maxlength="600" placeholder="e.g. Save on our top training essentials" />
+      </label>
+      <div class="inline-submit">
+        <button type="submit" class="ui-btn ui-btn-primary" [disabled]="bundleSaving() || selectedBundleIds().length < 2">
+          {{ bundleSaving() ? 'Creating…' : 'Create Bundle' }}
+        </button>
+      </div>
+    </form>
+
+    <div class="item-list">
+      @for (bundle of activeBundles(); track bundle.id) {
+        <div class="list-row">
+          <div class="row-media-info">
+            <img [src]="bundle.image" [alt]="bundle.name" width="44" height="55" class="row-thumb" loading="lazy" />
+            <div class="row-info">
+              <strong>{{ bundle.name }}</strong>
+              <small>
+                {{ settings.currencyCode() }} {{ bundle.price | number }}
+                @if (bundle.oldPrice && bundle.oldPrice > bundle.price) {
+                  &middot; <del>{{ settings.currencyCode() }} {{ bundle.oldPrice | number }}</del>
+                }
+              </small>
+            </div>
+          </div>
+          <div class="row-actions">
+            <span class="ui-badge is-accent">Bundle</span>
+            <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" [disabled]="bundleSaving()" (click)="deactivateBundle(bundle)">Remove</button>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">No active bundles yet. Select 2+ products above to create your first bundle.</p>
+      }
+    </div>
+  </section>
+
+  <!-- Product Discounts Section -->
+  <section class="ui-card panel" id="product-discounts">
+    <div class="section-head">
+      <h2>Product Discounts</h2>
+      <p class="section-desc">Apply or remove a direct sale discount on any individual product. Discounted items automatically display a Sale badge on the storefront.</p>
+    </div>
+
+    <form [formGroup]="discountForm" (ngSubmit)="applyProductDiscount()" class="grid align-end">
+      <label class="ui-field">
+        <span class="ui-label">Choose product</span>
+        <select
+          class="ui-select"
+          formControlName="productId"
+          (change)="selectDiscountProduct(+$any($event.target).value)"
+        >
+          @for (prod of activeProducts(); track prod.id) {
+            <option [value]="prod.id">
+              {{ prod.name }} ({{ settings.currencyCode() }} {{ prod.price | number }}@if (prod.oldPrice && prod.oldPrice > prod.price) { · Sale })
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="ui-field">
+        <span class="ui-label">Discount percent (1–90%)</span>
+        <input
+          class="ui-input"
+          type="number"
+          min="1"
+          max="90"
+          step="1"
+          formControlName="percent"
+          (input)="onDiscountPercentChange(+$any($event.target).value)"
+        />
+      </label>
+
+      <label class="ui-field">
+        <span class="ui-label">Sale price ({{ settings.currencyCode() || 'EGP' }})</span>
+        <input
+          class="ui-input"
+          type="number"
+          min="1"
+          step="1"
+          formControlName="salePrice"
+          (input)="onDiscountSalePriceChange(+$any($event.target).value)"
+        />
+      </label>
+
+      <div class="inline-submit discount-actions">
+        <button type="submit" class="ui-btn ui-btn-primary" [disabled]="discountSaving() || !selectedDiscountProduct()">
+          {{ discountSaving() ? 'Applying…' : 'Apply discount' }}
+        </button>
+        @if (selectedDiscountProduct(); as sel) {
+          @if (sel.oldPrice && sel.oldPrice > sel.price) {
+            <button type="button" class="ui-btn ui-btn-danger" [disabled]="discountSaving()" (click)="clearProductDiscount(sel)">
+              Remove discount
+            </button>
+          }
+        }
+      </div>
+    </form>
+
+    @if (selectedDiscountProduct(); as sel) {
+      <div class="promo-summary">
+        <div class="promo-summary-row">
+          <span>
+            Preview: <del>{{ settings.currencyCode() }} {{ discountBasePrice(sel) | number }}</del>
+            &rarr; <strong>{{ settings.currencyCode() }} {{ discountForm.controls.salePrice.value | number }}</strong>
+          </span>
+          <span class="ui-badge is-alert">-{{ discountForm.controls.percent.value }}%</span>
+        </div>
+        <div class="preset-chips">
+          <span class="ui-help">Quick percent:</span>
+          @for (pct of discountPresets; track pct) {
+            <button type="button" class="chip-btn" (click)="onDiscountPercentChange(pct)">{{ pct }}%</button>
+          }
+        </div>
+      </div>
+    }
+
+    <div class="item-list">
+      @for (item of discountedProducts(); track item.id) {
+        <div class="list-row">
+          <div class="row-media-info">
+            <img [src]="item.image" [alt]="item.name" width="44" height="55" class="row-thumb" loading="lazy" />
+            <div class="row-info">
+              <strong>{{ item.name }}</strong>
+              <small>
+                {{ settings.currencyCode() }} {{ item.price | number }}
+                &middot; <del>{{ settings.currencyCode() }} {{ item.oldPrice | number }}</del>
+              </small>
+            </div>
+          </div>
+          <div class="row-actions">
+            <span class="ui-badge is-alert">-{{ productDiscountPercent(item) }}%</span>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="selectDiscountProduct(item.id)">Edit</button>
+            <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" [disabled]="discountSaving()" (click)="clearProductDiscount(item)">Remove</button>
+          </div>
+        </div>
+      } @empty {
+        <p class="empty-note">No active product discounts right now.</p>
+      }
+    </div>
+  </section>
 </section>

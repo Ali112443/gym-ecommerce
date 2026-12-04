@@ -119,4 +119,24 @@ export class Home implements OnInit, OnDestroy {
         (p.description ?? '').toLowerCase().includes(q),
     );
   });
+
+  discountPercent(price: number, oldPrice?: number | null): number {
+    if (!oldPrice || oldPrice <= price) return 0;
+    return Math.round(((oldPrice - price) / oldPrice) * 100);
+  }
+
+  swatchHex(color: string): string {
+    const key = color.trim().toLowerCase();
+    if (key.includes('off-white') || key.includes('cream') || key.includes('stone')) return '#ebe7df';
+    if (key.includes('white')) return '#f5f5f5';
+    if (key.includes('petrol') || key.includes('teal') || key.includes('cyan')) return '#176678';
+    if (key.includes('cobalt') || key.includes('steel')) return '#4a6b8a';
+    if (key.includes('navy')) return '#1a2744';
+    if (key.includes('olive')) return '#465638';
+    if (key.includes('crimson') || key.includes('red') || key.includes('burgundy')) return '#7f1d2d';
+    if (key.includes('ash') || key.includes('light grey')) return '#b8bcc2';
+    if (key.includes('slate') || key.includes('grey') || key.includes('gray')) return '#5b626b';
+    if (key.includes('charcoal')) return '#32353b';
+    return '#141416';
+  }
 }

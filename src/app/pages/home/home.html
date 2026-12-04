@@ -99,7 +99,7 @@
       <span aria-hidden="true">/</span>
       <span class="crumb-current">Shop</span>
     </nav>
-  } @else if (productService.categories().length) {
+  } @else if (productService.categories().length > 1) {
     <section class="category-entry" aria-label="Shop by category">
       <div class="section-head">
         <h2>Shop by Category</h2>
@@ -252,8 +252,10 @@
                 <img
                   [src]="product.image"
                   [alt]="product.name"
-                  width="400"
-                  height="500"
+                  width="800"
+                  height="1000"
+                  decoding="async"
+                  [attr.fetchpriority]="idx < 2 ? 'high' : null"
                   [attr.loading]="idx > 3 ? 'lazy' : null"
                   (error)="$any($event.target).src='/images/product-placeholder.svg'"
                 />
@@ -261,11 +263,13 @@
 
               <div class="card-badges">
                 @if (product.stock < 1) {
-                  <span class="ui-badge is-negative">Out of stock</span>
+                  <span class="ui-badge is-negative card-pill">Out of stock</span>
                 } @else if (product.oldPrice && product.oldPrice > product.price) {
-                  <span class="ui-badge is-alert">Sale</span>
+                  <span class="ui-badge is-alert card-pill">
+                    Sale -{{ discountPercent(product.price, product.oldPrice) }}%
+                  </span>
                 } @else if (product.badge) {
-                  <span class="ui-badge card-tag">{{ product.badge }}</span>
+                  <span class="ui-badge card-tag card-pill">{{ product.badge }}</span>
                 }
               </div>
 
@@ -284,13 +288,26 @@
 
             <div class="card-body">
               <div class="card-meta">
-                <span>{{ product.category }}</span>
+                <span class="card-category">{{ product.category }}</span>
                 @if (product.reviews > 0) {
-                  <span>★ {{ product.rating }}</span>
+                  <span class="card-rating">★ {{ product.rating }}</span>
                 }
               </div>
 
               <a [routerLink]="['/product', product.id]" class="card-title">{{ product.name }}</a>
+
+              @if (product.colors.length) {
+                <div class="card-swatches" [attr.aria-label]="product.colors.length + ' available colors'">
+                  @for (color of product.colors.slice(0, 4); track color) {
+                    <span
+                      class="swatch-dot"
+                      [style.background-color]="swatchHex(color)"
+                      [title]="color"
+                    ></span>
+                  }
+                  <span class="swatch-label">{{ product.colors.length }} {{ product.colors.length === 1 ? 'color' : 'colors' }}</span>
+                </div>
+              }
 
               <div class="card-price-row">
                 <strong>{{ storeConfig.currencyCode() }} {{ product.price | number }}</strong>
@@ -305,7 +322,14 @@
                 [disabled]="product.stock < 1"
                 (click)="store.addToCart(product)"
               >
-                {{ product.stock > 0 ? 'Quick add' : 'Out of stock' }}
+                @if (product.stock > 0) {
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14"></path>
+                  </svg>
+                  <span>Quick add</span>
+                } @else {
+                  <span>Out of stock</span>
+                }
               </button>
             </div>
           </article>

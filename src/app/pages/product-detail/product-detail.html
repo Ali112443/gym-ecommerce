@@ -38,6 +38,8 @@
             [alt]="item.name"
             width="640"
             height="800"
+            fetchpriority="high"
+            decoding="async"
             (load)="imageLoaded.set(true)"
             (error)="$any($event.target).src='/images/product-placeholder.svg'; imageLoaded.set(true)"
           />

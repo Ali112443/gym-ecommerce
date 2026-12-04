@@ -84,7 +84,7 @@
             <h3>Recent orders</h3>
             @for (recent of stats.recent_orders; track recent.id) {
               <p class="snapshot-row">
-                <strong>#{{ recent.id }}</strong> · {{ recent.status }} · {{ paymentLabel(recent.payment_status) }} ·
+                <strong>{{ recent.public_code || ('#' + recent.id) }}</strong> <small>(#{{ recent.id }})</small> · {{ recent.status }} · {{ paymentLabel(recent.payment_status) }} ·
                 <span>{{ storeConfig.currencyCode() }} {{ recent.total | number }}</span>
               </p>
             } @empty {
@@ -117,7 +117,7 @@
         <input
           type="search"
           aria-label="Search orders"
-          placeholder="Search order ID, email, or phone…"
+          placeholder="Search order code, ID, email, or phone…"
           [value]="search()"
           (input)="search.set($any($event.target).value)"
           (keyup.enter)="reloadOrders()"
@@ -187,8 +187,8 @@
         <article class="ui-card order-card">
           <div class="order-card-top">
             <div class="meta-cell">
-              <small>Order number</small>
-              <strong>#{{ order.id }}</strong>
+              <small>Order reference</small>
+              <strong>{{ order.publicCode || '—' }}@if (auth.isAdmin()) { <small class="internal-order-id">(#{{ order.id }})</small> }</strong>
             </div>
             <div class="meta-cell">
               <small>Placed on</small>

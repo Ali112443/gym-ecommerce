@@ -53,15 +53,21 @@ export class ProductService {
     this.loading.set(true);
     this.error.set('');
     try {
-      const [productRows, variantRows] = await Promise.all([
-        this.supabase.from('products')
-          .select('id,name,category,price,old_price,rating,reviews,image,badge,description,colors,sizes,active,created_at')
-          .order('id', { ascending: false })
-          .limit(100),
-        this.supabase.from('product_variant_availability')
-          .select('id,product_id,size,color,active,available').order('id'),
-      ]);
+      const productRows = await this.supabase.from('products')
+        .select('id,name,category,price,old_price,rating,reviews,image,badge,description,colors,sizes,active,created_at')
+        .order('id', { ascending: false })
+        .limit(100);
       if (productRows.error) throw new Error(productRows.error.message);
+      if (requestId !== this.requestId) return;
+      const rows = productRows.data ?? [];
+      const ids = rows.map((row) => Number(row.id));
+      const variantRows = ids.length
+        ? await this.supabase.from('product_variant_availability')
+            .select('id,product_id,size,color,active,available')
+            .in('product_id', ids)
+            .order('id')
+            .limit(Math.max(200, ids.length * 50))
+        : { data: [], error: null };
       if (variantRows.error) throw new Error(variantRows.error.message);
       if (requestId !== this.requestId) return;
       const byProduct = new Map<number, Product['variants']>();
@@ -71,7 +77,7 @@ export class ProductService {
           available: row.available === true, stock: null });
         byProduct.set(Number(row.product_id), list);
       }
-      const products = (productRows.data ?? []).map((row) => toProduct(row, byProduct.get(Number(row.id)) ?? []));
+      const products = rows.map((row) => toProduct(row, byProduct.get(Number(row.id)) ?? []));
       this.products.set(products);
       const byId = new Map(products.map((product) => [product.id, product]));
       this.store.saveCart(this.store.cart().map((item) => ({
@@ -91,11 +97,6 @@ export class ProductService {
     this.loading.set(true); this.error.set('');
     if (!append) { this.catalogOffset = 0; this.hasMoreCatalog.set(false); }
     try {
-      if (!append) {
-        const categoryResult = await this.supabase.from('spider_product_categories').select('category').order('category');
-        if (categoryResult.error) throw new Error(categoryResult.error.message);
-        this.categories.set((categoryResult.data ?? []).map((row) => row.category).filter(Boolean));
-      }
       let query = this.supabase.from('products')
         .select('id,name,category,price,old_price,rating,reviews,image,badge,description,colors,sizes,active,created_at')
         .eq('active', true);
@@ -107,7 +108,17 @@ export class ProductService {
       else if (filters.sort === 'high') query = query.order('price', { ascending: false }).order('id');
       else if (filters.sort === 'newest') query = query.order('created_at', { ascending: false, nullsFirst: false }).order('id', { ascending: false });
       else query = query.order('id', { ascending: false });
-      const result = await query.range(from, from + this.catalogPageSize - 1);
+
+      const [categoryResult, result] = await Promise.all([
+        !append
+          ? this.supabase.from('spider_product_categories').select('category').order('category')
+          : Promise.resolve(null),
+        query.range(from, from + this.catalogPageSize - 1),
+      ]);
+      if (categoryResult) {
+        if (categoryResult.error) throw new Error(categoryResult.error.message);
+        this.categories.set((categoryResult.data ?? []).map((row) => row.category).filter(Boolean));
+      }
       if (result.error) throw new Error(result.error.message);
       if (requestId !== this.requestId) return;
       const rows = result.data ?? [];
@@ -138,7 +149,17 @@ export class ProductService {
     }
   }
 
-  async loadAdminStock() {
+  async loadAdminStock(productIds?: number[]) {
+    const ids = [
+      ...new Set(
+        (productIds ?? this.products().map((product) => product.id)).filter(
+          (id) => Number.isSafeInteger(id) && id > 0,
+        ),
+      ),
+    ];
+    if (!ids.length) return;
+    const limit = Math.max(200, ids.length * 50);
+
     let rows: Array<{
       id: number | string;
       product_id: number | string;
@@ -152,19 +173,24 @@ export class ProductService {
     const withThreshold = await this.supabase
       .from('product_variants')
       .select('id,product_id,size,color,stock,active,low_stock_threshold')
-      .order('id');
+      .in('product_id', ids)
+      .order('id')
+      .limit(limit);
 
     if (withThreshold.error) {
       const fallback = await this.supabase
         .from('product_variants')
         .select('id,product_id,size,color,stock,active')
-        .order('id');
+        .in('product_id', ids)
+        .order('id')
+        .limit(limit);
       if (fallback.error) throw new Error(fallback.error.message);
       rows = fallback.data ?? [];
     } else {
       rows = withThreshold.data ?? [];
     }
 
+    const idSet = new Set(ids);
     const byProduct = new Map<number, Product['variants']>();
     for (const row of rows) {
       const list = byProduct.get(Number(row.product_id)) ?? [];
@@ -180,6 +206,7 @@ export class ProductService {
       byProduct.set(Number(row.product_id), list);
     }
     this.products.update((items) => items.map((product) => {
+      if (!idSet.has(product.id)) return product;
       const variants = byProduct.get(product.id) ?? [];
       return { ...product, variants, stock: variants.reduce((sum, variant) => sum + (variant.stock ?? 0), 0) };
     }));
@@ -227,7 +254,7 @@ export class ProductService {
       this.products.set(append ? [...this.products(), ...products] : products);
       this.adminCatalogOffset = offset + rows.length;
       this.hasMoreAdminCatalog.set(rows.length === this.catalogPageSize);
-      await this.loadAdminStock();
+      await this.loadAdminStock(ids);
     } catch (error) {
       if (requestId === this.requestId) this.error.set(error instanceof Error ? error.message : 'Could not load admin products');
     } finally { if (requestId === this.requestId) this.loading.set(false); }
@@ -237,6 +264,79 @@ export class ProductService {
     const { data, error } = await this.supabase.from('products').insert(input).select('id');
     if (error) throw new Error(error.message);
     if (!data?.length) throw new Error('Product creation was not authorized');
+  }
+
+  async createBundle(input: {
+    name: string;
+    price: number;
+    old_price: number | null;
+    description: string;
+    image: string;
+    sizes: string[];
+    initialStock: number;
+  }) {
+    const { data, error } = await this.supabase
+      .from('products')
+      .insert({
+        name: input.name.trim(),
+        category: 'Bundles',
+        price: input.price,
+        old_price: input.old_price,
+        badge: 'Bundle',
+        description: input.description.trim(),
+        colors: ['Bundle Pack'],
+        sizes: input.sizes.length ? input.sizes : ['S', 'M', 'L', 'XL'],
+        image: input.image,
+        active: true,
+      })
+      .select('id');
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw new Error('Bundle creation was not authorized');
+    const productId = Number(data[0].id);
+    const stock = Math.max(1, Math.min(1000, Math.round(input.initialStock || 15)));
+    const { error: varErr } = await this.supabase
+      .from('product_variants')
+      .update({ stock, active: true, updated_at: new Date().toISOString() })
+      .eq('product_id', productId);
+    if (varErr) throw new Error(varErr.message);
+    return productId;
+  }
+
+  async applyDiscount(productId: number, salePrice: number, originalPrice: number) {
+    if (!Number.isFinite(salePrice) || salePrice <= 0) {
+      throw new Error('Sale price must be greater than 0');
+    }
+    if (!Number.isFinite(originalPrice) || originalPrice <= salePrice) {
+      throw new Error('Original price must be higher than the discounted price');
+    }
+    const { data, error } = await this.supabase
+      .from('products')
+      .update({
+        price: Number(salePrice.toFixed(2)),
+        old_price: Number(originalPrice.toFixed(2)),
+        badge: 'Sale',
+      })
+      .eq('id', productId)
+      .select('id');
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw new Error('Discount update was not authorized or product not found');
+  }
+
+  async removeDiscount(productId: number, restoredPrice: number) {
+    if (!Number.isFinite(restoredPrice) || restoredPrice <= 0) {
+      throw new Error('Restored price must be greater than 0');
+    }
+    const { data, error } = await this.supabase
+      .from('products')
+      .update({
+        price: Number(restoredPrice.toFixed(2)),
+        old_price: null,
+        badge: null,
+      })
+      .eq('id', productId)
+      .select('id');
+    if (error) throw new Error(error.message);
+    if (!data?.length) throw new Error('Discount removal was not authorized or product not found');
   }
   private extractStoragePath(url: string | null | undefined): string | null {
     if (!url) return null;
@@ -323,10 +423,14 @@ export class ProductService {
       .from('product_variants')
       .update({ stock, updated_at: new Date().toISOString() })
       .eq('id', id)
-      .select('id');
+      .select('id,product_id');
     if (error) throw new Error(error.message);
     if (!data?.length) throw new Error('Stock update was not authorized or variant was not found');
-    await Promise.all([this.loadAdminStock(), this.loadRecentStockAlerts()]);
+    const affectedProductId = Number(data[0].product_id);
+    await Promise.all([
+      this.loadAdminStock(Number.isSafeInteger(affectedProductId) ? [affectedProductId] : undefined),
+      this.loadRecentStockAlerts(),
+    ]);
   }
 
   async setVariantThreshold(id: number, threshold: number | null) {
@@ -337,10 +441,11 @@ export class ProductService {
       .from('product_variants')
       .update({ low_stock_threshold: threshold, updated_at: new Date().toISOString() })
       .eq('id', id)
-      .select('id');
+      .select('id,product_id');
     if (error) throw new Error(error.message);
     if (!data?.length) throw new Error('Threshold update was not authorized or variant was not found');
-    await this.loadAdminStock();
+    const affectedProductId = Number(data[0].product_id);
+    await this.loadAdminStock(Number.isSafeInteger(affectedProductId) ? [affectedProductId] : undefined);
   }
 
   async setVariantActive(id: number, active: boolean) {

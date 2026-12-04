@@ -44,7 +44,7 @@ export class StoreConfigService {
     try {
       const [settings, areas] = await Promise.all([
         this.supabase.from('spider_store_settings').select('id,store_name,logo_url,primary_color,accent_color,background_color,text_color,contact_email,contact_phone,whatsapp_number,instapay_details,vodafone_cash_details,payment_methods,currency_code,shipping_fee,free_shipping_threshold').eq('id', 1).maybeSingle(),
-        this.supabase.from('spider_store_shipping_areas').select('code,name,delivery_fee,active').order('name'),
+        this.supabase.from('spider_store_shipping_areas').select('code,name,delivery_fee,active').order('name').limit(200),
       ]);
       if (settings.error) throw new Error(settings.error.message);
       if (areas.error) throw new Error(areas.error.message);
@@ -94,7 +94,7 @@ export class StoreConfigService {
   async loadCoupons() {
     try {
       const { data, error } = await this.supabase.from('spider_store_coupons')
-        .select('code,percent,active,starts_at,expires_at,min_subtotal,max_uses,max_uses_per_user,used_count').order('code');
+        .select('code,percent,active,starts_at,expires_at,min_subtotal,max_uses,max_uses_per_user,used_count').order('code').limit(200);
       if (error) throw new Error(error.message);
       this.coupons.set((data ?? []) as StoreCoupon[]);
     } catch (error) {

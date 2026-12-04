@@ -18,7 +18,7 @@
       <div class="confirm-head">
         <h1>Order confirmed</h1>
         <p>
-          Order <strong class="confirmed-order-id">#{{ orderId() }}</strong> has been placed.
+          Order <strong class="confirmed-order-id">{{ orderCode() }}</strong> has been placed.
           Payment status: <strong>{{ orderPaymentStatus() }}</strong>.
         </p>
       </div>
@@ -39,7 +39,7 @@
           }
           <small>
             Send <strong>{{ confirmedCurrency() }} {{ confirmedTotal() | number }}</strong> with reference
-            <strong>#{{ orderId() }}</strong>. Transfers are verified manually by the store before shipment.
+            <strong>{{ orderCode() }}</strong>. Transfers are verified manually by the store before shipment.
           </small>
         </div>
       }

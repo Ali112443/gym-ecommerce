@@ -1,10 +1,12 @@
 -- Atomic stock decrement with stable OUT_OF_STOCK:<variant_id> error code,
--- unambiguous PL/pgSQL variable names, FOR SHARE product locks, and named CHECK (stock >= 0).
+-- unambiguous PL/pgSQL variable names, FOR SHARE product locks, and CHECK (stock >= 0).
 -- Target: STAGING (apply via Supabase SQL Editor; do not edit applied migrations).
 
 begin;
 
--- 1. Pre-check for negative stock & idempotently add named CHECK (stock >= 0) constraint
+-- 1. Pre-check for negative stock & idempotently ensure a CHECK (stock >= 0) constraint exists.
+--    Staging already has `product_variants_stock_check` with the same condition, so we skip
+--    creating a duplicate when ANY equivalent constraint (by name or by definition) exists.
 do $$
 declare
   v_negative_count bigint;
@@ -15,14 +17,18 @@ begin
   where stock < 0;
 
   if v_negative_count > 0 then
-    raise exception 'Cannot add product_variants_stock_nonnegative: % row(s) have stock < 0. Fix those rows before applying.', v_negative_count;
+    raise exception 'Cannot add stock >= 0 constraint: % row(s) have stock < 0. Fix those rows before applying.', v_negative_count;
   end if;
 
   if not exists (
     select 1
     from pg_constraint
     where conrelid = 'public.product_variants'::regclass
-      and conname = 'product_variants_stock_nonnegative'
+      and contype = 'c'
+      and (
+        conname = 'product_variants_stock_nonnegative'
+        or pg_get_constraintdef(oid) = 'CHECK ((stock >= 0))'
+      )
   ) then
     alter table public.product_variants
       add constraint product_variants_stock_nonnegative check (stock >= 0);
@@ -367,3 +373,7 @@ commit;
 -- from pg_proc p
 -- join pg_namespace n on n.oid = p.pronamespace
 -- where n.nspname = 'public' and p.proname = 'create_order';
+--
+-- And confirm only ONE stock >= 0 check exists:
+-- select conname, pg_get_constraintdef(oid) from pg_constraint
+-- where conrelid = 'public.product_variants'::regclass and contype = 'c';

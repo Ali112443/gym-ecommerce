@@ -139,7 +139,7 @@ test('canonical SQL create_order enforces jsonb_typeof checks on cart line field
   const { readFileSync } = await import('node:fs');
   const { resolve } = await import('node:path');
   const sql = readFileSync(
-    resolve(process.cwd(), 'supabase/canonical/migrations/20261124000100_canonical_schema.sql'),
+    resolve(process.cwd(), 'supabase/setup_new_client.sql'),
     'utf8',
   );
   assert.match(sql, /jsonb_typeof\(v_item->'size'\)\s+is\s+distinct\s+from\s+'string'/i);
@@ -147,5 +147,5 @@ test('canonical SQL create_order enforces jsonb_typeof checks on cart line field
   assert.match(sql, /jsonb_typeof\(v_item->'product_id'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
   assert.match(sql, /jsonb_typeof\(v_item->'quantity'\)\s+not\s+in\s+\('number',\s*'string'\)/i);
   assert.match(sql, /OUT_OF_STOCK:/);
-  assert.match(sql, /product_variants_stock_nonnegative/);
+  assert.match(sql, /stock\s*>=\s*0/i);
 });

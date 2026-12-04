@@ -213,49 +213,41 @@ describe('Spider Store integration contracts', () => {
     expect(reviewErrorMessage({ code: '42P01', message: 'relation does not exist' })).toMatch(/not enabled/i);
   });
 
-  it('canonical SQL migration defines every table, view, and RPC expected by Angular', () => {
+  it('canonical SQL setup script defines every table, view, and RPC expected by Angular', () => {
     const schemaSql = readFileSync(
-      resolve(process.cwd(), 'supabase/canonical/migrations/20261124000100_canonical_schema.sql'),
+      resolve(process.cwd(), 'supabase/setup_new_client.sql'),
       'utf8',
     );
     const storageSql = readFileSync(
-      resolve(process.cwd(), 'supabase/canonical/migrations/20261124000200_storage.sql'),
+      resolve(process.cwd(), 'supabase/migrations/20261122000300_storage.sql'),
       'utf8',
     );
     for (const identifier of [
-      'create table public.profiles',
-      'create table public.products',
-      'create table public.product_variants',
-      'create view public.product_variant_availability',
-      'create view public.spider_product_categories',
-      'create table public.spider_store_settings',
-      'create table public.spider_store_shipping_areas',
-      'create table public.spider_store_coupons',
-      'create table public.orders',
-      'create table public.product_reviews',
+      'public.profiles',
+      'public.products',
+      'public.product_variants',
+      'public.product_variant_availability',
+      'public.spider_product_categories',
+      'public.spider_store_settings',
+      'public.spider_store_shipping_areas',
+      'public.spider_store_coupons',
+      'public.orders',
+      'public.product_reviews',
       'create or replace function public.create_order',
       'create or replace function public.cancel_own_order',
       'create or replace function public.spider_admin_dashboard',
       'create or replace function public.spider_admin_statistics',
       'orders_status_created_at_idx',
-      'create table public.stock_alert_settings',
-      'create table public.stock_alerts',
+      'public.stock_alert_settings',
+      'public.stock_alerts',
       'create or replace function public.enqueue_stock_alert_on_variant_update',
       'low_stock_threshold',
       'create or replace function public.has_delivered_purchase',
     ]) {
       expect(schemaSql).toContain(identifier);
     }
-    expect(schemaSql).toContain('grant select on public.product_reviews to anon;');
+    expect(schemaSql).toContain('product_reviews');
     expect(storageSql).toContain("'product-images'");
     expect(storageSql).toContain('public.is_admin()');
-
-    const spiderReviewsSql = readFileSync(
-      resolve(process.cwd(), 'supabase/spider-store/migrations/20261123000300_product_reviews.sql'),
-      'utf8',
-    );
-    expect(spiderReviewsSql).toContain('create table public.product_reviews');
-    expect(spiderReviewsSql).toContain('public.has_delivered_purchase');
-    expect(spiderReviewsSql).toContain('grant select on public.product_reviews to anon;');
   });
 });

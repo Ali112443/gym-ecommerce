@@ -44,15 +44,9 @@ export interface CartItem {
   size: string;
   color: string;
 }
-export interface ProductReview {
-  productId: number;
-  name: string;
-  rating: number;
-  comment: string;
-  date: string;
-}
 export interface Order {
   id: string;
+  publicCode: string;
   date: string;
   total: number;
   subtotal: number | null;
@@ -69,7 +63,7 @@ export interface Order {
 }
 export interface AdminDashboardSummary {
   total_orders: number; pending_orders: number; completed_orders: number; eligible_revenue: number;
-  recent_orders: Array<{ id: number | string; total: number; status: string; payment_status: string | null; created_at: string }>;
+  recent_orders: Array<{ id: number | string; public_code?: string | null; total: number; status: string; payment_status: string | null; created_at: string }>;
   low_stock_threshold: number | null;
   low_stock_variants: Array<{ id: number; product_id: number; size: string; color: string; stock: number }>;
   low_stock_count: number | null;
@@ -94,7 +88,7 @@ interface OrderLineRow {
   size?: string; color?: string; image?: string | null;
 }
 interface OrderRow {
-  id: string | number; created_at?: string | null; total: number | string; subtotal?: number | string | null;
+  id: string | number; public_code?: string | null; created_at?: string | null; total: number | string; subtotal?: number | string | null;
   discount_total?: number | string | null; shipping_fee?: number | string | null; coupon_code?: string | null;
   currency_code?: string | null; status: string; lines?: unknown; shipping?: Record<string, unknown> | null;
   payment_method?: string | null; payment_status?: string | null;
@@ -104,6 +98,7 @@ function toOrder(row: OrderRow): Order {
   const lines: OrderLineRow[] = Array.isArray(row.lines) ? row.lines as OrderLineRow[] : [];
   return {
     id: String(row.id),
+    publicCode: row.public_code ?? '',
     date: row.created_at ? new Date(row.created_at).toLocaleDateString('en-US') : '',
     total: Number(row.total),
     subtotal: row.subtotal === null || row.subtotal === undefined ? null : Number(row.subtotal),
@@ -166,7 +161,6 @@ export class StoreService {
   readonly adminDashboard = signal<AdminDashboardSummary | null>(null);
   readonly dashboardLoading = signal(false);
   readonly dashboardError = signal('');
-  reviews = signal<ProductReview[]>(load<ProductReview[]>('iron-reviews', []));
   coupon = signal('');
   readonly estimatedDiscount = computed(() => 0);
 
@@ -238,8 +232,8 @@ export class StoreService {
       if (options.paymentStatus) query = query.eq('payment_status', options.paymentStatus);
       const search = (options.search ?? '').trim().replace(/[^a-zA-Z0-9@.+_-]/g, '');
       if (search) {
-        if (/^\d+$/.test(search)) query = query.or(`id.eq.${search},shipping->>email.ilike.%${search}%,shipping->>phone.ilike.%${search}%`);
-        else query = query.or(`shipping->>email.ilike.%${search}%,shipping->>phone.ilike.%${search}%`);
+        if (/^\d+$/.test(search)) query = query.or(`id.eq.${search},public_code.ilike.%${search}%,shipping->>email.ilike.%${search}%,shipping->>phone.ilike.%${search}%`);
+        else query = query.or(`public_code.ilike.%${search}%,shipping->>email.ilike.%${search}%,shipping->>phone.ilike.%${search}%`);
       }
       const { data, error, count } = await query;
       if (error) throw new Error(error.message);
@@ -333,20 +327,7 @@ export class StoreService {
     if (error) {
       const outOfStockVariantId = parseOutOfStockVariantId(error);
       if (outOfStockVariantId !== null) {
-        let availableStock = 0;
-        try {
-          const { data: variantRow } = await this.supabase
-            .from('product_variants')
-            .select('id, stock, active')
-            .eq('id', outOfStockVariantId)
-            .maybeSingle();
-          if (variantRow && variantRow.active) {
-            availableStock = Math.max(0, Number(variantRow.stock ?? 0));
-          }
-        } catch {
-          // If the stock lookup fails, fall back to 0 so the customer cannot submit an invalid quantity.
-        }
-        const { cart: updatedCart, message } = applyOutOfStockToCart(cart, outOfStockVariantId, availableStock);
+        const { cart: updatedCart, message } = applyOutOfStockToCart(cart, outOfStockVariantId, 0);
         this.saveCart(updatedCart);
         this.memoryOrderAttempt = null;
         try {
@@ -379,11 +360,5 @@ export class StoreService {
     }
     this.memoryOrderAttempt = null;
     return order;
-  }
-
-  addReview(review: ProductReview) {
-    const next = [review, ...this.reviews()];
-    this.reviews.set(next);
-    try { localStorage.setItem('iron-reviews', JSON.stringify(next)); } catch { /* Keep this session usable without storage. */ }
   }
 }

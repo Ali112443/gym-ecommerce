@@ -69,7 +69,7 @@
   --negative-bg: #fdecec;
   --negative-on-ink: #f87171;
   --on-negative: #ffffff;
-  --alert-badge: #e8470b;
+  --alert-badge: #c23600;
   --alert-badge-bg: #fff1ec;
 
   /* Shell tokens */
@@ -147,8 +147,8 @@ html.dark {
   --positive-bg: rgba(74, 222, 128, 0.14);
   --negative: #f87171;
   --negative-bg: rgba(248, 113, 113, 0.14);
-  --alert-badge: #f05a22;
-  --alert-badge-bg: rgba(240, 90, 34, 0.16);
+  --alert-badge: #ff7a45;
+  --alert-badge-bg: rgba(255, 122, 69, 0.16);
 
   --header-bg: rgba(14, 14, 16, 0.92);
   --header-text: var(--ink);
@@ -186,9 +186,6 @@ body {
   background: var(--bg-page);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
 }
 
 h1,

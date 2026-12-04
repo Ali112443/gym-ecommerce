@@ -34,6 +34,7 @@ export class Checkout implements OnInit {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly orderId = signal('');
+  readonly orderCode = signal('');
   readonly confirmedTotal = signal<number | null>(null);
   readonly confirmedCurrency = signal('');
   readonly whatsappLink = signal('');
@@ -101,6 +102,7 @@ export class Checkout implements OnInit {
     try {
       const order = await this.store.placeOrder(checkoutDetails, selectedPaymentMethod);
       this.orderId.set(order.id);
+      this.orderCode.set(order.publicCode);
       this.confirmedTotal.set(order.total);
       this.confirmedCurrency.set(order.currencyCode || this.storeConfig.currencyCode());
       this.complete.set(true);
@@ -115,7 +117,7 @@ export class Checkout implements OnInit {
         this.storeConfig.config()?.whatsapp_number || environment.whatsappNumber,
       );
       if (whatsappNumber) {
-        const whatsappMessage = `Order number: ${order.id}\n${orderMessage}`;
+        const whatsappMessage = `Order reference: ${order.publicCode}\n${orderMessage}`;
         this.whatsappLink.set(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(whatsappMessage)}`);
       }
     } catch (error) {
