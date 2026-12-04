@@ -1,0 +1,726 @@
+<section class="container admin-page">
+  <header class="admin-header">
+    <div>
+      <nav class="admin-tabs" aria-label="Admin sections">
+        <a routerLink="/admin" class="admin-tab is-active" aria-current="page">Products</a>
+        <a routerLink="/admin/statistics" class="admin-tab">Statistics</a>
+        <a routerLink="/orders" class="admin-tab">Orders</a>
+        <a routerLink="/admin/settings" class="admin-tab">Settings</a>
+      </nav>
+      <h1>Products &amp; Inventory</h1>
+      <p class="header-sub">Manage catalog details, variant stock levels, and low-stock alert overrides.</p>
+    </div>
+
+    <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateDrawer()">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>Add product</span>
+    </button>
+  </header>
+
+  <!-- Sticky Filter, Search & Sort Toolbar -->
+  <div class="ui-card sticky-toolbar" role="region" aria-label="Catalog filters and search">
+    <div class="toolbar-main">
+      <div class="ui-search admin-search">
+        <input
+          type="search"
+          placeholder="Search name, category, or #ID…"
+          aria-label="Search products by name or category"
+          [value]="searchQuery()"
+          (input)="onSearchInput($any($event.target).value)"
+        />
+        @if (searchQuery()) {
+          <button
+            type="button"
+            class="ui-search-btn"
+            aria-label="Clear search"
+            (click)="onSearchInput('')"
+          >
+            &times;
+          </button>
+        } @else {
+          <span class="ui-search-btn" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+          </span>
+        }
+      </div>
+
+      <select
+        class="ui-select toolbar-select"
+        aria-label="Filter by category"
+        [value]="categoryFilter()"
+        (change)="onCategoryChange($any($event.target).value)"
+      >
+        <option value="all">All categories</option>
+        @for (cat of availableCategories(); track cat) {
+          <option [value]="cat">{{ cat }}</option>
+        }
+      </select>
+
+      <select
+        class="ui-select toolbar-select"
+        aria-label="Filter product status"
+        [value]="activeFilter()"
+        (change)="onActiveFilterChange($any($event.target).value)"
+      >
+        <option value="all">All statuses</option>
+        <option value="active">Active</option>
+        <option value="inactive">Inactive</option>
+      </select>
+
+      <select
+        class="ui-select toolbar-select"
+        aria-label="Filter by stock level"
+        [value]="stockFilter()"
+        (change)="onStockFilterChange($any($event.target).value)"
+      >
+        <option value="all">Stock: All</option>
+        <option value="low">Stock: Low</option>
+        <option value="out">Stock: Out of stock</option>
+      </select>
+
+      <select
+        class="ui-select toolbar-select"
+        aria-label="Sort products"
+        [value]="sortBy()"
+        (change)="onSortChange($any($event.target).value)"
+      >
+        <option value="newest">Sort: Newest</option>
+        <option value="name">Sort: Name (A–Z)</option>
+        <option value="stock_asc">Sort: Stock (Low–High)</option>
+        <option value="price_asc">Sort: Price (Low–High)</option>
+        <option value="price_desc">Sort: Price (High–Low)</option>
+      </select>
+    </div>
+
+    <div class="toolbar-meta">
+      <div class="meta-left">
+        <span class="results-count">{{ pageRangeLabel() }}</span>
+        @if (hasActiveToolbarFilters()) {
+          <button type="button" class="ui-link reset-link" (click)="resetToolbar()">
+            Reset filters
+          </button>
+        }
+      </div>
+
+      @if (productService.hasMoreAdminCatalog()) {
+        <button
+          type="button"
+          class="ui-btn ui-btn-secondary ui-btn-sm"
+          [disabled]="productService.loading()"
+          (click)="refreshAdminCatalog(true)"
+        >
+          {{ productService.loading() ? 'Loading…' : 'Load more from server' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (productService.error()) {
+    <div class="ui-state-box is-error error-banner" role="alert">
+      <span>{{ productService.error() }}</span>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="refreshAdminCatalog()">
+        Retry
+      </button>
+    </div>
+  }
+
+  <!-- Loading Skeletons -->
+  @if (productService.loading() && !productService.products().length) {
+    <div class="ui-card skeleton-table-card" aria-busy="true" aria-label="Loading products">
+      @for (row of skeletonRows; track row) {
+        <div class="skeleton-row">
+          <div class="ui-skeleton skel-thumb"></div>
+          <div class="ui-skeleton skel-name"></div>
+          <div class="ui-skeleton skel-pill"></div>
+        </div>
+      }
+    </div>
+  } @else if (!productService.loading() && filteredProducts().length === 0) {
+    <section class="ui-card empty-box">
+      <h2>{{ productService.products().length === 0 ? 'No products yet' : 'No matching products' }}</h2>
+      <p>
+        {{
+          productService.products().length === 0
+            ? 'Add your first product to populate the storefront catalog.'
+            : 'Adjust your search or filter criteria to see matching items.'
+        }}
+      </p>
+      @if (productService.products().length === 0) {
+        <button type="button" class="ui-btn ui-btn-primary" (click)="openCreateDrawer()">
+          Add product
+        </button>
+      } @else {
+        <button type="button" class="ui-btn ui-btn-secondary" (click)="resetToolbar()">
+          Reset filters
+        </button>
+      }
+    </section>
+  } @else {
+    <!-- Bounded Container: Desktop Compact Table + Mobile Stacked Cards -->
+    <div class="catalog-panel ui-card">
+      <div #tableScroll class="bounded-scroll">
+        <!-- Desktop Table -->
+        <table class="ui-table desktop-table" aria-label="Products catalog">
+          <thead>
+            <tr>
+              <th class="col-expand"><span class="sr-only">Expand variants</span></th>
+              <th>Product</th>
+              <th>Category</th>
+              <th class="num">Price</th>
+              <th class="num">Stock</th>
+              <th>Status</th>
+              <th class="col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (product of pagedProducts(); track product.id) {
+              @let badge = productStatusBadge(product);
+              <tr class="product-tr" [class.is-expanded]="isExpanded(product.id)">
+                <td class="col-expand">
+                  <button
+                    type="button"
+                    class="ui-icon-btn expand-btn"
+                    [class.is-open]="isExpanded(product.id)"
+                    [attr.aria-expanded]="isExpanded(product.id)"
+                    [attr.aria-label]="(isExpanded(product.id) ? 'Collapse ' : 'Expand ') + product.name + ' variants'"
+                    (click)="toggleExpand(product.id)"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                  </button>
+                </td>
+                <td>
+                  <div class="prod-cell">
+                    <img
+                      class="prod-thumb"
+                      [src]="product.image"
+                      [alt]="product.name"
+                      width="40"
+                      height="40"
+                      loading="lazy"
+                      (error)="$any($event.target).src='/images/product-placeholder.svg'"
+                    />
+                    <div class="prod-cell-text">
+                      <button type="button" class="prod-name-btn" (click)="toggleExpand(product.id)">
+                        {{ product.name }}
+                      </button>
+                      <small>#{{ product.id }} &middot; {{ product.variants.length }} variant(s)</small>
+                    </div>
+                  </div>
+                </td>
+                <td class="cat-cell">{{ product.category }}</td>
+                <td class="num price-cell">{{ storeConfig.currencyCode() }} {{ product.price | number }}</td>
+                <td class="num stock-cell">{{ totalActiveStock(product) }}</td>
+                <td>
+                  <span class="ui-badge" [class]="badge.toneClass">
+                    <span class="ui-badge-dot"></span>
+                    {{ badge.label }}
+                  </span>
+                </td>
+                <td class="col-actions">
+                  <ng-container *ngTemplateOutlet="actionsMenuTpl; context: { $implicit: product }" />
+                </td>
+              </tr>
+
+              @if (isExpanded(product.id)) {
+                <tr class="accordion-tr">
+                  <td colspan="7" class="accordion-td">
+                    <ng-container *ngTemplateOutlet="variantsPanelTpl; context: { $implicit: product }" />
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+
+        <!-- Mobile Compact Stacked Cards -->
+        <div class="mobile-cards" role="list" aria-label="Products catalog">
+          @for (product of pagedProducts(); track product.id) {
+            @let badge = productStatusBadge(product);
+            <article class="mobile-prod-card" role="listitem">
+              <div class="m-card-top">
+                <img
+                  class="prod-thumb"
+                  [src]="product.image"
+                  [alt]="product.name"
+                  width="40"
+                  height="40"
+                  loading="lazy"
+                  (error)="$any($event.target).src='/images/product-placeholder.svg'"
+                />
+                <div class="m-card-title">
+                  <strong>{{ product.name }}</strong>
+                  <small>{{ product.category }} &middot; #{{ product.id }}</small>
+                </div>
+                <ng-container *ngTemplateOutlet="actionsMenuTpl; context: { $implicit: product }" />
+              </div>
+
+              <div class="m-card-stats">
+                <div>
+                  <span class="m-label">Price</span>
+                  <strong>{{ storeConfig.currencyCode() }} {{ product.price | number }}</strong>
+                </div>
+                <div>
+                  <span class="m-label">Total stock</span>
+                  <strong>{{ totalActiveStock(product) }}</strong>
+                </div>
+                <span class="ui-badge" [class]="badge.toneClass">
+                  <span class="ui-badge-dot"></span>
+                  {{ badge.label }}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                class="m-expand-bar"
+                [attr.aria-expanded]="isExpanded(product.id)"
+                (click)="toggleExpand(product.id)"
+              >
+                <span>Variants ({{ product.variants.length }})</span>
+                <span aria-hidden="true">{{ isExpanded(product.id) ? '▲' : '▼' }}</span>
+              </button>
+
+              @if (isExpanded(product.id)) {
+                <div class="m-accordion-body">
+                  <ng-container *ngTemplateOutlet="variantsPanelTpl; context: { $implicit: product }" />
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </div>
+
+      <!-- Pagination Footer -->
+      <footer class="pagination-bar" aria-label="Products pagination">
+        <label class="page-size-label">
+          <span>Rows per page</span>
+          <select
+            class="ui-select page-size-select"
+            aria-label="Rows per page"
+            [value]="'' + pageSize()"
+            (change)="onPageSizeChange(+$any($event.target).value)"
+          >
+            @for (opt of pageSizeOptions; track opt) {
+              <option [value]="'' + opt">{{ opt }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="page-controls">
+          <span class="page-indicator">Page {{ safePage() }} of {{ totalPages() }}</span>
+          <button
+            type="button"
+            class="ui-btn ui-btn-secondary ui-btn-sm"
+            [disabled]="safePage() <= 1"
+            (click)="goToPage(safePage() - 1)"
+            aria-label="Previous page"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            class="ui-btn ui-btn-secondary ui-btn-sm"
+            [disabled]="safePage() >= totalPages()"
+            (click)="goToPage(safePage() + 1)"
+            aria-label="Next page"
+          >
+            Next
+          </button>
+        </div>
+      </footer>
+    </div>
+  }
+
+  <!-- Recent Stock Alerts Section -->
+  <section class="ui-card alerts-section" aria-label="Recent stock alerts">
+    <div class="alerts-head">
+      <div>
+        <h2>Recent Stock Alerts</h2>
+        <p class="header-sub">Latest threshold crossings recorded by the inventory trigger.</p>
+      </div>
+      <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" (click)="refreshStockAlerts()">
+        Refresh
+      </button>
+    </div>
+
+    @if (productService.recentStockAlerts().length === 0) {
+      <p class="empty-alerts-note">No stock alerts recorded yet.</p>
+    } @else {
+      <div class="alerts-list">
+        @for (alert of productService.recentStockAlerts(); track alert.id) {
+          <div class="alert-item">
+            <span class="ui-badge" [class.is-negative]="alert.kind === 'out'" [class.is-alert]="alert.kind === 'low'">
+              <span class="ui-badge-dot"></span>
+              {{ alert.kind === 'out' ? 'Out of stock' : 'Low stock' }}
+            </span>
+            <div class="alert-main">
+              <strong>{{ alert.label }}</strong>
+              <small>Stock left: {{ alert.stock_after }} (threshold: {{ alert.threshold }})</small>
+            </div>
+            <span
+              class="ui-badge"
+              [class.is-positive]="alert.status === 'sent'"
+              [class.is-negative]="alert.status === 'failed'"
+              [class.is-muted]="alert.status === 'pending'"
+            >
+              {{ alert.status }}
+            </span>
+            <small class="alert-date">{{ alert.created_at | date: 'short' }}</small>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</section>
+
+<!-- Shared Row Actions Menu Template -->
+<ng-template #actionsMenuTpl let-product>
+  <div class="menu-anchor">
+    <button
+      type="button"
+      class="ui-icon-btn"
+      [attr.aria-expanded]="openMenuId() === product.id"
+      [attr.aria-label]="'Actions for ' + product.name"
+      (click)="toggleActionsMenu(product.id, $event)"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="12" cy="5" r="1.75"></circle>
+        <circle cx="12" cy="12" r="1.75"></circle>
+        <circle cx="12" cy="19" r="1.75"></circle>
+      </svg>
+    </button>
+
+    @if (openMenuId() === product.id) {
+      <div class="row-menu ui-card" role="menu" (click)="$event.stopPropagation()">
+        <button type="button" role="menuitem" (click)="startEdit(product)">Edit details</button>
+        <button type="button" role="menuitem" (click)="toggleExpand(product.id)">
+          {{ isExpanded(product.id) ? 'Hide variants' : 'Manage variants' }}
+        </button>
+        <button type="button" role="menuitem" (click)="requestToggleActive(product)">
+          {{ product.active ? 'Deactivate' : 'Activate' }}
+        </button>
+        <hr class="ui-divider" />
+        <button type="button" role="menuitem" class="is-danger" (click)="requestRemove(product)">
+          Delete product
+        </button>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<!-- Shared Expandable Variants Accordion Template -->
+<ng-template #variantsPanelTpl let-product>
+  <div class="variants-panel">
+    <div class="variants-head">
+      <span>Size / Color</span>
+      <span>Quick Stock</span>
+      <span>Alert &le; (default {{ globalThreshold() }})</span>
+      <span>Status</span>
+      <span class="end-col">Variant</span>
+    </div>
+
+    @for (variant of product.variants; track variant.id) {
+      @let saveState = variantSaveState()[variant.id] || 'idle';
+      <div
+        class="variant-row"
+        [class.is-retired]="!variant.active"
+        [class.is-low-highlight]="isVariantAtOrBelowThreshold(variant)"
+      >
+        <div class="v-label">
+          <strong>{{ variant.color }} / {{ variant.size }}</strong>
+          @if (isVariantAtOrBelowThreshold(variant)) {
+            <small class="low-tag">
+              {{ (variant.stock ?? 0) === 0 ? 'Depleted' : 'At/below threshold' }}
+            </small>
+          }
+        </div>
+
+        <div class="v-stock-editor">
+          <div class="ui-stepper">
+            <button
+              type="button"
+              class="ui-stepper-btn"
+              [disabled]="!variant.active || displayedVariantStock(variant) <= 0 || saveState === 'saving'"
+              [attr.aria-label]="'Decrease stock for ' + variant.color + ' / ' + variant.size"
+              (click)="stepVariantStock(variant, -1)"
+            >
+              <span class="ui-stepper-circle" aria-hidden="true">−</span>
+            </button>
+            <input
+              #stockInput
+              class="ui-input stock-num-input"
+              type="number"
+              min="0"
+              step="1"
+              [disabled]="!variant.active || saveState === 'saving'"
+              [attr.aria-label]="'Stock for ' + variant.color + ' / ' + variant.size"
+              [value]="'' + displayedVariantStock(variant)"
+              (input)="onVariantDraftInput(variant, stockInput.value)"
+              (blur)="commitVariantStock(variant, stockInput.value)"
+              (keydown.enter)="stockInput.blur()"
+            />
+            <button
+              type="button"
+              class="ui-stepper-btn"
+              [disabled]="!variant.active || saveState === 'saving'"
+              [attr.aria-label]="'Increase stock for ' + variant.color + ' / ' + variant.size"
+              (click)="stepVariantStock(variant, 1)"
+            >
+              <span class="ui-stepper-circle" aria-hidden="true">+</span>
+            </button>
+          </div>
+
+          @if (saveState === 'saving') {
+            <small class="v-save-state">Saving…</small>
+          } @else if (saveState === 'saved') {
+            <small class="v-save-state is-saved">Saved ✓</small>
+          } @else if (saveState === 'error') {
+            <small class="v-save-state is-err" role="alert">{{ variantErrorText()[variant.id] }}</small>
+          }
+        </div>
+
+        <div class="v-threshold-cell">
+          <input
+            #variantThreshold
+            class="ui-input threshold-override-input"
+            type="number"
+            min="0"
+            max="10000"
+            step="1"
+            [placeholder]="'Default (' + globalThreshold() + ')'"
+            [disabled]="!variant.active || saveState === 'saving'"
+            [attr.aria-label]="'Low-stock alert override for ' + variant.color + ' / ' + variant.size"
+            [value]="variant.lowStockThreshold === null || variant.lowStockThreshold === undefined ? '' : '' + variant.lowStockThreshold"
+            (change)="setVariantThreshold(variant.id, variantThreshold.value)"
+          />
+        </div>
+
+        <div>
+          @if (!variant.active) {
+            <span class="ui-badge is-muted">Retired</span>
+          } @else if ((variant.stock ?? 0) === 0) {
+            <span class="ui-badge is-negative"><span class="ui-badge-dot"></span>Out</span>
+          } @else if (isVariantAtOrBelowThreshold(variant)) {
+            <span class="ui-badge is-alert"><span class="ui-badge-dot"></span>Low</span>
+          } @else {
+            <span class="ui-badge is-positive"><span class="ui-badge-dot"></span>In stock</span>
+          }
+        </div>
+
+        <div class="end-col">
+          <button
+            type="button"
+            class="ui-btn ui-btn-secondary ui-btn-sm"
+            [disabled]="saving()"
+            (click)="requestToggleVariant(variant)"
+          >
+            {{ variant.active ? 'Disable' : 'Enable' }}
+          </button>
+        </div>
+      </div>
+    } @empty {
+      <p class="empty-alerts-note">No size/color variants configured for this product.</p>
+    }
+  </div>
+</ng-template>
+
+<!-- Add / Edit Product Side Drawer (Desktop) / Full-Screen Sheet (Mobile) -->
+@if (drawerOpen()) {
+  <button
+    type="button"
+    class="ui-backdrop"
+    aria-label="Close product drawer"
+    (click)="!saving() && cancelEdit()"
+  ></button>
+
+  <aside
+    class="ui-drawer product-drawer"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="editingId() ? 'Edit product' : 'Add product'"
+  >
+    <div class="drawer-header">
+      <div>
+        <h2>{{ editingId() ? 'Edit Product' : 'Add Product' }}</h2>
+        <p>{{ editingId() ? 'Update product details, options, or image.' : 'Create a new catalog item and generate its variants.' }}</p>
+      </div>
+      <button
+        type="button"
+        class="ui-icon-btn"
+        aria-label="Close drawer"
+        [disabled]="saving()"
+        (click)="cancelEdit()"
+      >
+        &times;
+      </button>
+    </div>
+
+    <form class="drawer-form" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="drawer-body">
+        <label class="ui-field">
+          <span class="ui-label">Name</span>
+          <input class="ui-input" formControlName="name" placeholder="Classic Cotton Tee" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <small class="ui-error-text">Product name is required.</small>
+          }
+        </label>
+
+        <div class="drawer-two">
+          <label class="ui-field">
+            <span class="ui-label">Category</span>
+            <input
+              class="ui-input"
+              formControlName="category"
+              list="product-categories"
+              placeholder="T-Shirts"
+            />
+            <datalist id="product-categories">
+              @for (category of availableCategories(); track category) {
+                <option [value]="category"></option>
+              }
+            </datalist>
+            @if (form.controls.category.touched && form.controls.category.invalid) {
+              <small class="ui-error-text">Category is required.</small>
+            }
+          </label>
+
+          <label class="ui-field">
+            <span class="ui-label">Price ({{ storeConfig.currencyCode() }})</span>
+            <input class="ui-input" type="number" min="1" step="0.01" formControlName="price" />
+            @if (form.controls.price.touched && form.controls.price.invalid) {
+              <small class="ui-error-text">Enter a price of at least 1.</small>
+            }
+          </label>
+        </div>
+
+        <label class="ui-field">
+          <span class="ui-label">Description</span>
+          <textarea
+            class="ui-textarea"
+            formControlName="description"
+            rows="3"
+            placeholder="Fabric, fit, and care details shown on the product page…"
+          ></textarea>
+          @if (form.controls.description.touched && form.controls.description.invalid) {
+            <small class="ui-error-text">Description is required.</small>
+          }
+        </label>
+
+        <div class="drawer-two">
+          <label class="ui-field">
+            <span class="ui-label">Colors <small class="ui-help">(comma-separated)</small></span>
+            <input class="ui-input" formControlName="colors" placeholder="Black, Grey" />
+            @if (form.controls.colors.touched && form.controls.colors.invalid) {
+              <small class="ui-error-text">Enter at least one color.</small>
+            }
+          </label>
+
+          <label class="ui-field">
+            <span class="ui-label">Sizes <small class="ui-help">(comma-separated)</small></span>
+            <input class="ui-input" formControlName="sizes" placeholder="S, M, L, XL" />
+            @if (form.controls.sizes.touched && form.controls.sizes.invalid) {
+              <small class="ui-error-text">Enter at least one size.</small>
+            }
+          </label>
+        </div>
+
+        <div class="ui-field">
+          <span class="ui-label">
+            Product image
+            @if (editingId()) {
+              <small class="ui-help">(leave empty to keep current image)</small>
+            }
+          </span>
+          @if (previewImage()) {
+            <img
+              class="drawer-img-preview"
+              [src]="previewImage()"
+              alt="Current product preview"
+              width="72"
+              height="88"
+              (error)="$any($event.target).src='/images/product-placeholder.svg'"
+            />
+          }
+          <input
+            #fileInput
+            class="ui-input file-picker"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            (change)="onFile($event)"
+          />
+          <small class="ui-help">JPEG, PNG, WebP, or AVIF up to 5 MiB.</small>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button
+          type="button"
+          class="ui-btn ui-btn-secondary"
+          [disabled]="saving()"
+          (click)="cancelEdit()"
+        >
+          Cancel
+        </button>
+        <button type="submit" class="ui-btn ui-btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Add product' }}
+        </button>
+      </div>
+    </form>
+  </aside>
+}
+
+<!-- Shared Confirmation Modal -->
+@if (confirmDialog(); as dlg) {
+  <button
+    type="button"
+    class="ui-backdrop"
+    aria-label="Cancel confirmation"
+    (click)="!saving() && confirmDialog.set(null)"
+  ></button>
+
+  <div class="ui-modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <h2 id="confirm-modal-title">{{ dlg.title }}</h2>
+    <p>{{ dlg.body }}</p>
+    <div class="modal-actions">
+      <button
+        type="button"
+        class="ui-btn ui-btn-secondary"
+        [disabled]="saving()"
+        (click)="confirmDialog.set(null)"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        class="ui-btn"
+        [class.ui-btn-danger]="dlg.danger"
+        [class.ui-btn-primary]="!dlg.danger"
+        [disabled]="saving()"
+        (click)="confirmModalAction()"
+      >
+        {{ saving() ? 'Working…' : dlg.confirmLabel }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- Floating Status Toast -->
+@if (message()) {
+  <div
+    class="ui-toast"
+    [class.is-toast-error]="toastTone() === 'error'"
+    [attr.role]="toastTone() === 'error' ? 'alert' : 'status'"
+  >
+    <span>{{ message() }}</span>
+    <button type="button" class="toast-close" aria-label="Dismiss notification" (click)="dismissToast()">
+      &times;
+    </button>
+  </div>
+}

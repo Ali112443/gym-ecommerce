@@ -1,15 +1,53 @@
 # See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
 
-# Compiled output
+# Compiled output & deployment caches
 /dist
 /tmp
 /out-tsc
 /bazel-out
+/.vercel
+.vercel/
 
 # Node
 /node_modules
-npm-debug.log
-yarn-error.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment variables, credentials, keys & runtime store config
+.agents/
+*mcp_config.json
+mcp_oauth_tokens.json
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+public/config/store.config.json
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.cer
+
+# Local database backups, SQL dumps, archives & session caches
+/backups/
+backups/
+*.sql.gz
+*.dump
+*.bak
+*.zip
+load-tests/.session-cache.json
+**/.session-cache.json
+
+# Local design mockups & reference screenshots
+/design/
+design/
+__screenshots__/
 
 # IDEs and editors
 .idea/
@@ -29,16 +67,16 @@ yarn-error.log
 !.vscode/mcp.json
 .history/*
 
-# Miscellaneous
+# Angular & test caches
 /.angular/cache
+.angular/
 .sass-cache/
 /connect.lock
 /coverage
 /libpeerconnection.log
 testem.log
 /typings
-__screenshots__/
 
-# System files
+# OS files
 .DS_Store
 Thumbs.db

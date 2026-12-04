@@ -1,57 +1,146 @@
-<div class="auth-container">
-    <div class="auth-visual">
-        <div class="auth-image"></div>
-        <div class="auth-copy">
-            <div class="eyebrow">This is where the heroes emerge.</div>
-            <h2>SHOW UP. <br>KEEP <span>GOING.</span></h2>
-                  <p>Gear for the work you came to do.</p>
+<div class="container auth-page">
+  <div class="auth-shell">
+    <a routerLink="/products" class="back-link">&larr; Back to shop</a>
 
+    <section class="ui-card auth-card">
+      @if (confirmationEmail()) {
+        <div class="confirm-mail-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+          </svg>
         </div>
-    </div>
-     <div class="auth-form-wrap">
-    <a routerLink="/products" class="text-link">← BACK TO SHOPPING</a>
-    <div class="auth-form">
-      <div class="eyebrow">
-        {{ register() ? 'JOIN THE HOUSE' : 'WELCOME BACK' }}
-      </div>
-      <h1>{{ register() ? 'CREATE ACCOUNT.' : 'GOOD TO SEE YOU.' }}</h1>
-      <p>
-        {{
-          register()
-            ? 'Start your next chapter. Your training essentials are waiting.'
-            : 'Sign in to keep your training journey moving.'
-        }}
-      </p>
-      <form [formGroup]="form" (ngSubmit)="submit()">
-        @if (register()) {
-          <label>Full name<input formControlName="name" placeholder="Your name" /></label>
-        }
-        <label
-          >Email address<input
-            formControlName="email"
-            type="email"
-            placeholder="you@example.com" /></label
-        ><label
-          >Password<input
-            formControlName="password"
-            type="password"
-            placeholder="At least 6 characters"
-        /></label>
+        <h1>Check your email</h1>
+        <p class="auth-subtitle">
+          We sent a confirmation link to <strong>{{ confirmationEmail() }}</strong>. Confirm your email address, then sign in to continue.
+        </p>
+        <button class="ui-btn ui-btn-primary ui-btn-block" type="button" (click)="backToSignIn()">
+          Back to sign in
+        </button>
+      } @else {
+        <div class="auth-head">
+          <h1>
+            {{
+              mode() === 'sign-up'
+                ? 'Create account'
+                : mode() === 'forgot'
+                  ? 'Reset password'
+                  : mode() === 'reset'
+                    ? 'Set new password'
+                    : 'Sign in'
+            }}
+          </h1>
+          <p class="auth-subtitle">
+            {{
+              mode() === 'sign-up'
+                ? 'Create an account to track orders and manage your saved pieces.'
+                : mode() === 'forgot'
+                  ? 'Enter your email address and we will send you a password recovery link.'
+                  : mode() === 'reset'
+                    ? 'Choose a new password with at least 8 characters.'
+                    : 'Sign in to access your orders, saved items, and checkout.'
+            }}
+          </p>
+        </div>
+
         @if (error()) {
-          <p class="form-error">{{ error() }}</p>
+          <div class="ui-state-box is-error auth-banner" role="alert">{{ error() }}</div>
         }
-        <button class="button button-green full-button">
-          {{ register() ? 'CREATE ACCOUNT' : 'SIGN IN' }} <span>↙</span>
-        </button>
-      </form>
-      <div class="auth-switch">
-        {{ register() ? 'Already have an account?' : 'New around here?' }}
-        <button type="button" (click)="toggle()">
-          {{ register() ? 'Sign in' : 'Create an account' }}
-        </button>
-      </div>
-      <div class="auth-demo">DEMO MODE · ENTER ANY VALID EMAIL AND PASSWORD</div>
-    </div>
+        @if (notice()) {
+          <div class="auth-notice-banner" role="status">{{ notice() }}</div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="submit()">
+          <fieldset class="auth-fieldset" [disabled]="loading()">
+            @if (mode() === 'sign-up') {
+              <label class="ui-field">
+                <span class="ui-label">Full name</span>
+                <input
+                  class="ui-input"
+                  formControlName="name"
+                  placeholder="Your name"
+                  autocomplete="name"
+                />
+                @if (form.controls.name.touched && form.controls.name.invalid) {
+                  <small class="ui-error-text">Full name is required.</small>
+                }
+              </label>
+            }
+
+            @if (mode() !== 'reset') {
+              <label class="ui-field">
+                <span class="ui-label">Email address</span>
+                <input
+                  class="ui-input"
+                  formControlName="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  autocomplete="email"
+                />
+                @if (form.controls.email.touched && form.controls.email.invalid) {
+                  <small class="ui-error-text">Enter a valid email address.</small>
+                }
+              </label>
+            }
+
+            @if (mode() !== 'forgot') {
+              <div class="ui-field">
+                <div class="password-label-row">
+                  <label class="ui-label" for="auth-password">
+                    {{ mode() === 'reset' ? 'New password' : 'Password' }}
+                  </label>
+                  @if (mode() === 'sign-in') {
+                    <button type="button" class="ui-link forgot-inline-btn" (click)="goForgotPassword()">
+                      Forgot password?
+                    </button>
+                  }
+                </div>
+                <input
+                  id="auth-password"
+                  class="ui-input"
+                  formControlName="password"
+                  type="password"
+                  placeholder="At least 8 characters"
+                  [attr.autocomplete]="mode() === 'sign-up' || mode() === 'reset' ? 'new-password' : 'current-password'"
+                />
+                @if (form.controls.password.touched && form.controls.password.invalid) {
+                  <small class="ui-error-text">Password must be at least 8 characters.</small>
+                }
+              </div>
+            }
+
+            <button class="ui-btn ui-btn-primary ui-btn-block" type="submit" [disabled]="loading()">
+              {{
+                loading()
+                  ? 'Please wait…'
+                  : mode() === 'sign-up'
+                    ? 'Create account'
+                    : mode() === 'forgot'
+                      ? 'Send reset link'
+                      : mode() === 'reset'
+                        ? 'Update password'
+                        : 'Sign in'
+              }}
+            </button>
+          </fieldset>
+        </form>
+
+        <hr class="ui-divider" />
+
+        @if (mode() === 'forgot' || mode() === 'reset') {
+          <div class="auth-switch">
+            <span>Remembered your password?</span>
+            <button type="button" class="ui-link" (click)="backToSignIn()">Back to sign in</button>
+          </div>
+        } @else {
+          <div class="auth-switch">
+            <span>{{ register() ? 'Already have an account?' : "Don't have an account?" }}</span>
+            <button type="button" class="ui-link" (click)="toggle()">
+              {{ register() ? 'Sign in' : 'Create account' }}
+            </button>
+          </div>
+        }
+      }
+    </section>
   </div>
 </div>
-
