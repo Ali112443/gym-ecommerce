@@ -64,7 +64,10 @@ function parseDemoMode(raw) {
 }
 
 function main() {
+  const isCloudflare = Boolean(process.env.WORKERS_CI || process.env.CF_PAGES);
   const isVercel = Boolean(process.env.VERCEL);
+  const isHostedCi = isVercel || isCloudflare || Boolean(process.env.CI);
+  const platformName = isCloudflare ? 'Cloudflare' : isVercel ? 'Vercel' : 'CI';
   const rawUrl = (process.env.SUPABASE_URL ?? '').trim();
   const rawKey = (process.env.SUPABASE_PUBLISHABLE_KEY ?? '').trim();
   const rawDemo = process.env.DEMO_MODE;
@@ -88,9 +91,9 @@ function main() {
   if (!rawKey || rawKey.startsWith(PLACEHOLDER_PREFIX)) missingVars.push('SUPABASE_PUBLISHABLE_KEY');
 
   if (missingVars.length > 0) {
-    if (isVercel) {
+    if (isHostedCi) {
       console.error(
-        `[generate-store-config] ERROR: Missing required Vercel environment variable(s): ${missingVars.join(', ')}. Set them in Vercel Project Settings -> Environment Variables before deploying.`,
+        `[generate-store-config] ERROR: Missing required ${platformName} environment variable(s): ${missingVars.join(', ')}. Set them in ${platformName} Project Settings -> Environment Variables before deploying.`,
       );
       process.exit(1);
     }
@@ -116,10 +119,10 @@ function main() {
     process.exit(1);
   }
 
-  if (!isValidSupabaseUrl(rawUrl, isVercel)) {
+  if (!isValidSupabaseUrl(rawUrl, isHostedCi)) {
     console.error(
-      isVercel
-        ? '[generate-store-config] ERROR: SUPABASE_URL must be a valid https:// URL on Vercel.'
+      isHostedCi
+        ? `[generate-store-config] ERROR: SUPABASE_URL must be a valid https:// URL on ${platformName}.`
         : '[generate-store-config] ERROR: SUPABASE_URL must be a valid https:// (or localhost http://) URL.',
     );
     process.exit(1);
